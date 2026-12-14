@@ -47,6 +47,16 @@ def _configure_console_utf8() -> None:
                 pass
 
 
+def _configure_system_ssl() -> None:
+    """Usa el almacén de certificados nativo del SO (evita SSLCertVerificationError en Windows)."""
+    try:
+        import truststore
+
+        truststore.inject_into_ssl()
+    except Exception:
+        pass
+
+
 def ensure_directories() -> None:
     for folder in (DIR_PENDING, DIR_UPLOADED, DIR_ERRORS, DIR_CACHE):
         folder.mkdir(parents=True, exist_ok=True)
@@ -186,6 +196,7 @@ def move_to_errors(video_path: Path, error_message: str) -> None:
 
 def main() -> int:
     _configure_console_utf8()
+    _configure_system_ssl()
     load_dotenv()
     ensure_directories()
     args = parse_args()
