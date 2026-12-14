@@ -38,6 +38,15 @@ DIR_CACHE = BASE_DIR / ".cache_analisis"
 console = Console()
 
 
+def _configure_console_utf8() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def ensure_directories() -> None:
     for folder in (DIR_PENDING, DIR_UPLOADED, DIR_ERRORS, DIR_CACHE):
         folder.mkdir(parents=True, exist_ok=True)
@@ -134,7 +143,7 @@ def print_schedule_table(
     table.add_column("Tanda", justify="center", no_wrap=True)
     table.add_column("Archivo", style="white")
     table.add_column("Tipo", style="magenta", no_wrap=True)
-    table.add_column("Título SEO (≤60)", style="green")
+    table.add_column("Título SEO (<=60)", style="green")
     table.add_column("Fecha Bogotá" if schedule_enabled else "Fecha sugerida", no_wrap=True)
     table.add_column("Alertas", style="yellow")
 
@@ -176,6 +185,7 @@ def move_to_errors(video_path: Path, error_message: str) -> None:
 
 
 def main() -> int:
+    _configure_console_utf8()
     load_dotenv()
     ensure_directories()
     args = parse_args()
@@ -190,7 +200,7 @@ def main() -> int:
 
     publish_time = parse_hour_minute(args.hora)
     start_date = resolve_start_date(args)
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     console.print(
         f"[bold cyan]Encontrados {len(pending_files)} video(s) pendientes.[/bold cyan] "
@@ -212,13 +222,13 @@ def main() -> int:
             )
             source_label = "caché" if from_cache else "Gemini"
             console.print(
-                f"   ✓ ({source_label}) [{analysis.content_type}] {analysis.title}"
+                f"   [green][OK][/green] ({source_label}) [{analysis.content_type}] {analysis.title}"
             )
             if analysis.policy_check.warnings:
                 for warning in analysis.policy_check.warnings:
-                    console.print(f"   [yellow]⚠ {warning}[/yellow]")
+                    console.print(f"   [yellow][!] {warning}[/yellow]")
         except Exception as err:
-            console.print(f"   [red]✗ Error analizando {video_path.name}: {err}[/red]")
+            console.print(f"   [red][ERROR] Error analizando {video_path.name}: {err}[/red]")
             move_to_errors(video_path, f"Error en análisis Gemini: {err}")
 
     if not analyzed:
@@ -264,7 +274,7 @@ def main() -> int:
     for idx, item in enumerate(batch, start=1):
         console.print(
             f"\n[bold][{idx}/{len(batch)}] Subiendo {item.path.name}[/bold] "
-            f"→ {item.analysis.title}"
+            f"-> {item.analysis.title}"
         )
         try:
             with Progress(
@@ -312,34 +322,34 @@ def main() -> int:
             )
 
             uploaded_count += 1
-            console.print(f"   [green]✓ Subido[/green] | Studio: {result.studio_url}")
+            console.print(f"   [green][OK] Subido[/green] | Studio: {result.studio_url}")
             if result.schedule_fallback_used:
                 console.print(
-                    "   [yellow]⚠ YouTube rechazó publishAt (cuenta/proyecto sin auditoría). "
+                    "   [yellow][!] YouTube rechazó publishAt (cuenta/proyecto sin auditoría). "
                     f"Se subió como privado. Fecha sugerida: {item.local_datetime.strftime('%Y-%m-%d %H:%M')} Bogotá[/yellow]"
                 )
             elif result.publish_at_utc:
                 console.print(
-                    f"   ✓ Programado para: {item.local_datetime.strftime('%Y-%m-%d %H:%M')} Bogotá "
+                    f"   [OK] Programado para: {item.local_datetime.strftime('%Y-%m-%d %H:%M')} Bogotá "
                     f"({result.publish_at_utc})"
                 )
 
             if result.comment_posted:
-                console.print("   ✓ Primer comentario publicado.")
+                console.print("   [OK] Primer comentario publicado.")
             elif result.comment_error:
                 console.print(
-                    f"   [yellow]⚠ No se pudo publicar el primer comentario: {result.comment_error}[/yellow]"
+                    f"   [yellow][!] No se pudo publicar el primer comentario: {result.comment_error}[/yellow]"
                 )
 
         except QuotaExceededError as err:
-            console.print(f"\n[bold red]✗ {err}[/bold red]")
+            console.print(f"\n[bold red][ERROR] {err}[/bold red]")
             console.print(
                 "[yellow]Deteniendo limpiamente. Los videos restantes siguen intactos en "
                 "videos_por_subir/ para correr el script mañana.[/yellow]"
             )
             break
         except Exception as err:
-            console.print(f"   [red]✗ Error subiendo {item.path.name}: {err}[/red]")
+            console.print(f"   [red][ERROR] Error subiendo {item.path.name}: {err}[/red]")
             move_to_errors(item.path, f"Error subiendo a YouTube: {err}")
 
     console.print(
