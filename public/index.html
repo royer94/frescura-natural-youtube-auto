@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#235c36" />
+  <title>Frescura Natural — Shorts Studio PWA</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --green-900: #184126;
+      --green-800: #235c36;
+      --green-700: #2f7446;
+      --green-100: #e7f3ea;
+      --bg: #f5f7f4;
+      --card: #ffffff;
+      --text: #1c241e;
+      --muted: #5c6b60;
+      --border: #dfe6e0;
+      --warn-bg: #fff6e0;
+      --warn-fg: #8a5a00;
+      --err-bg: #fdecec;
+      --err-fg: #a42424;
+      --radius: 14px;
+      --shadow: 0 4px 18px rgba(24, 65, 38, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: linear-gradient(135deg, var(--green-900), var(--green-700));
+      color: #fff;
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 40px; height: 40px; border-radius: 10px; }
+    .brand h1 { margin: 0; font-size: 1.12rem; font-weight: 700; }
+    .brand p { margin: 0; font-size: 0.8rem; opacity: 0.88; }
+    .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      background: rgba(255,255,255,0.16);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #7cf29c; display: inline-block; }
+    .dot.off { background: #ffb3b3; }
+
+    main { max-width: 1080px; margin: 20px auto; padding: 0 14px 48px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .tab-btn.active { background: var(--green-800); color: #fff; border-color: var(--green-800); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.02rem; color: var(--green-900); }
+    .alert-box {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border: 1px solid #f0d799;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 0.86rem;
+    }
+
+    .dropzone {
+      border: 2px dashed #9fc2a8;
+      background: #f9fcf9;
+      border-radius: var(--radius);
+      padding: 26px 16px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .dropzone.dragover { background: var(--green-100); border-color: var(--green-700); }
+    .dropzone strong { color: var(--green-800); }
+    .dropzone p { margin: 6px 0 0; font-size: 0.84rem; color: var(--muted); }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    input[type="text"], input[type="password"], input[type="date"], input[type="time"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; margin: 6px 0 12px; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--green-800); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--green-900); }
+    .btn-secondary { background: var(--green-100); color: var(--green-900); }
+    .btn-danger { background: var(--err-bg); color: var(--err-fg); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
+
+    .progress-box {
+      display: none;
+      background: #f2f7f3;
+      border: 1px solid #cce0d1;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .progress-box.visible { display: block; }
+    .bar-bg { height: 10px; background: #dce8df; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .bar-fill { height: 100%; width: 0%; background: var(--green-700); transition: width 0.2s; }
+    .log-list {
+      max-height: 150px;
+      overflow-y: auto;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.78rem;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .log-line { margin: 2px 0; }
+    .log-success { color: var(--green-800); }
+    .log-warning { color: var(--warn-fg); }
+    .log-error { color: var(--err-fg); }
+
+    .video-list { display: flex; flex-direction: column; gap: 10px; }
+    .video-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #fcfdfc;
+    }
+    .video-meta { flex: 1; min-width: 230px; }
+    .video-title { font-weight: 700; font-size: 0.96rem; margin: 4px 0; }
+    .video-file { font-size: 0.8rem; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--green-100);
+      color: var(--green-900);
+    }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge.neutral { background: #eef1ef; color: #47544a; }
+    .video-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    dialog {
+      border: none;
+      border-radius: 16px;
+      padding: 20px;
+      max-width: 640px;
+      width: 94%;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.25);
+    }
+    dialog::backdrop { background: rgba(15, 25, 18, 0.55); }
+    .modal-grid { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 16px; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--green-900);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="/icon.svg" alt="Frescura Natural" />
+      <div>
+        <h1>Frescura Natural — Shorts Studio</h1>
+        <p>PWA 100% en la nube · Gemini SEO + YouTube Shorts</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="pill" id="pillGemini"><span class="dot"></span> Gemini</span>
+      <button class="btn btn-secondary btn-sm" id="btnConnectYt">Conectar YouTube</button>
+      <button class="btn btn-secondary btn-sm hidden" id="btnInstallPwa">Instalar App</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="setupAlert" class="alert-box hidden"></div>
+
+    <div id="pinCard" class="card hidden">
+      <h2>PIN de acceso</h2>
+      <div style="display:flex; gap:10px; max-width:360px;">
+        <input type="password" id="inputPin" placeholder="Ingresa el PIN de la app" />
+        <button class="btn btn-primary" id="btnSavePin">Guardar</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="queue">Cola de Shorts</button>
+      <button class="tab-btn" data-tab="history">Historial subidos</button>
+    </div>
+
+    <div id="progressBox" class="progress-box">
+      <div style="display:flex; justify-content:space-between; font-weight:600; font-size:0.9rem;">
+        <span id="progressTitle">Procesando...</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="bar-bg"><div id="progressFill" class="bar-fill"></div></div>
+      <div id="logList" class="log-list"></div>
+    </div>
+
+    <!-- TAB: QUEUE -->
+    <section id="tabQueue">
+      <div class="card">
+        <h2>1. Seleccionar videos desde tu celular o PC</h2>
+        <div id="dropzone" class="dropzone">
+          <strong>Toca aquí o arrastra tus videos verticales</strong>
+          <p>Subida directa en la nube (.mp4, .mov) sin límite de 4.5 MB</p>
+          <input type="file" id="fileInput" multiple accept="video/*,.mp4,.mov,.mkv,.webm,.m4v" class="hidden" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Programación (Hora local de Bogotá, UTC-5)</h2>
+        <div class="controls-row">
+          <label class="field">
+            Fecha de inicio (Bogotá)
+            <input type="date" id="inputStartDate" />
+          </label>
+          <label class="field">
+            Hora (Bogotá)
+            <input type="time" id="inputTime" value="19:00" />
+          </label>
+          <label class="field">
+            Intervalo (días)
+            <input type="number" id="inputInterval" min="1" max="30" value="2" />
+          </label>
+          <label class="field">
+            Máx. subidas por tanda
+            <input type="number" id="inputMaxUploads" min="1" max="15" value="5" />
+          </label>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkSchedule" checked />
+          Programar publicación automática en YouTube (<code>publishAt</code>)
+        </label>
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="btnAnalyze">Analizar con Gemini</button>
+          <button class="btn btn-primary" id="btnPublish">Subir tanda a YouTube</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. Cola ordenada y fichas SEO</h2>
+        <div id="queueList" class="video-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB: HISTORY -->
+    <section id="tabHistory" class="hidden">
+      <div class="card">
+        <h2>Historial de Shorts subidos desde este dispositivo</h2>
+        <div id="historyList" class="video-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="editModal">
+    <h2 style="margin:0; color:var(--green-900);">Editar ficha SEO</h2>
+    <p id="editFilename" style="margin:4px 0 0; font-size:0.84rem; color:var(--muted);"></p>
+    <div class="modal-grid">
+      <label class="field">
+        Tipo de contenido
+        <select id="editType">
+          <option value="estacional">estacional</option>
+          <option value="educativo">educativo</option>
+          <option value="producto">producto</option>
+        </select>
+      </label>
+      <label class="field">
+        Título SEO (máx. 60 caracteres)
+        <input type="text" id="editTitle" maxlength="60" />
+      </label>
+      <label class="field">
+        Descripción (incluye #Shorts)
+        <textarea id="editDescription"></textarea>
+      </label>
+      <label class="field">
+        Tags (separados por coma, sin #)
+        <input type="text" id="editTags" />
+      </label>
+      <label class="field">
+        Primer comentario
+        <textarea id="editComment" style="min-height:64px;"></textarea>
+      </label>
+    </div>
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button class="btn btn-secondary" id="btnCancelEdit">Cancelar</button>
+      <button class="btn btn-primary" id="btnSaveEdit">Guardar cambios</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const CHUNK_SIZE = 3 * 1024 * 1024; // 3 MB (múltiplo de 256 KB y < 4.5 MB límite Vercel)
+    const HISTORY_KEY = "frescura_cloud_history_v1";
+    const PIN_KEY = "frescura_cloud_pin_v1";
+
+    let appConfig = {};
+    let ytAccessToken = null;
+    let tokenClient = null;
+    let queueItems = []; // { id, file, analysis, scheduledBogota, publishAtUtc }
+    let editingId = null;
+    let deferredPrompt = null;
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("btnInstallPwa").classList.remove("hidden");
+    });
+
+    document.getElementById("btnInstallPwa").addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById("btnInstallPwa").classList.add("hidden");
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3200);
+    }
+
+    function addLog(msg, level = "info") {
+      const box = document.getElementById("progressBox");
+      box.classList.add("visible");
+      const list = document.getElementById("logList");
+      const now = new Date().toLocaleTimeString("es-CO", { hour12: false });
+      const div = document.createElement("div");
+      div.className = `log-line log-${level}`;
+      div.textContent = `[${now}] ${msg}`;
+      list.appendChild(div);
+      list.scrollTop = list.scrollHeight;
+    }
+
+    function setProgress(title, pct) {
+      document.getElementById("progressBox").classList.add("visible");
+      document.getElementById("progressTitle").textContent = title;
+      document.getElementById("progressPct").textContent = `${Math.round(pct)}%`;
+      document.getElementById("progressFill").style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    }
+
+    function getPinHeaders() {
+      const pin = localStorage.getItem(PIN_KEY) || "";
+      return pin ? { "X-App-Pin": pin } : {};
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        document.getElementById("tabQueue").classList.toggle("hidden", tab !== "queue");
+        document.getElementById("tabHistory").classList.toggle("hidden", tab !== "history");
+        if (tab === "history") renderHistory();
+      });
+    });
+
+    function getHistory() {
+      try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); }
+      catch { return []; }
+    }
+
+    function saveHistoryItem(rec) {
+      const list = getHistory();
+      list.unshift(rec);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 100)));
+    }
+
+    function defaultStartDateBogota() {
+      const history = getHistory();
+      const interval = Number(document.getElementById("inputInterval").value) || 2;
+      if (history.length && history[0].scheduledBogota) {
+        const lastDateStr = history[0].scheduledBogota.slice(0, 10);
+        const d = new Date(`${lastDateStr}T12:00:00-05:00`);
+        d.setDate(d.getDate() + interval);
+        return d.toISOString().slice(0, 10);
+      }
+      const tomorrow = new Date(Date.now() + 86400000);
+      const bogotaStr = tomorrow.toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+      return bogotaStr;
+    }
+
+    // Ordenar: estacional primero, luego alternar educativo / producto
+    function computeOrderedSchedule() {
+      const analyzed = queueItems.filter((x) => x.analysis);
+      const unanalyzed = queueItems.filter((x) => !x.analysis);
+
+      const est = analyzed.filter((x) => x.analysis.content_type === "estacional");
+      const edu = analyzed.filter((x) => x.analysis.content_type === "educativo");
+      const prod = analyzed.filter((x) => x.analysis.content_type === "producto");
+
+      const alt = [];
+      let i = 0, j = 0, turnEdu = true;
+      while (i < edu.length || j < prod.length) {
+        if (turnEdu && i < edu.length) alt.push(edu[i++]);
+        else if (!turnEdu && j < prod.length) alt.push(prod[j++]);
+        else if (i < edu.length) alt.push(edu[i++]);
+        else if (j < prod.length) alt.push(prod[j++]);
+        turnEdu = !turnEdu;
+      }
+
+      const ordered = [...est, ...alt];
+      const startStr = document.getElementById("inputStartDate").value || defaultStartDateBogota();
+      const timeStr = document.getElementById("inputTime").value || "19:00";
+      const interval = Number(document.getElementById("inputInterval").value) || 2;
+
+      ordered.forEach((item, idx) => {
+        // America/Bogota es UTC-5 todo el año (sin cambio de horario)
+        const base = new Date(`${startStr}T${timeStr}:00-05:00`);
+        const slot = new Date(base.getTime() + idx * interval * 86400000);
+        const bogotaDate = slot.toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+        item.scheduledBogota = `${bogotaDate} ${timeStr}`;
+        item.publishAtUtc = slot.toISOString().replace(/\.\d{3}Z$/, "Z");
+      });
+
+      queueItems = [...ordered, ...unanalyzed];
+    }
+
+    function renderQueue() {
+      computeOrderedSchedule();
+      const container = document.getElementById("queueList");
+      container.innerHTML = "";
+
+      if (!queueItems.length) {
+        container.innerHTML = `<p style="color:var(--muted); margin:4px 0;">Aún no has seleccionado videos. Toca arriba para agregar tus Shorts.</p>`;
+        return;
+      }
+
+      queueItems.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "video-item";
+        const a = item.analysis;
+        const sizeMb = (item.file.size / (1024 * 1024)).toFixed(1);
+
+        const badges = [];
+        if (a) {
+          badges.push(`<span class="badge">${a.content_type}</span>`);
+          if (item.scheduledBogota) {
+            badges.push(`<span class="badge neutral">Bogotá: ${item.scheduledBogota}</span>`);
+          }
+          if (a.policy_check?.has_commercial_audio_risk) {
+            badges.push(`<span class="badge warn">Alerta: Audio/Copyright</span>`);
+          }
+          if (a.policy_check?.has_medical_claim_risk) {
+            badges.push(`<span class="badge warn">Alerta: Afirmación médica</span>`);
+          }
+        } else {
+          badges.push(`<span class="badge neutral">Pendiente de análisis</span>`);
+        }
+
+        const warningsHtml = (a?.policy_check?.warnings || [])
+          .map((w) => `<div style="font-size:0.8rem; color:var(--warn-fg); margin-top:4px;">! ${w}</div>`)
+          .join("");
+
+        div.innerHTML = `
+          <div class="video-meta">
+            <div class="video-file">#${idx + 1} · ${item.file.name} (${sizeMb} MB)</div>
+            <div class="video-title">${a ? a.title : "Haz clic en 'Analizar con Gemini'"}</div>
+            <div class="badges">${badges.join("")}</div>
+            ${warningsHtml}
+          </div>
+          <div class="video-actions">
+            ${a ? `<button class="btn btn-secondary btn-sm btn-edit">Editar SEO</button>` : ""}
+            <button class="btn btn-danger btn-sm btn-del">Quitar</button>
+          </div>
+        `;
+
+        const editBtn = div.querySelector(".btn-edit");
+        if (editBtn) editBtn.addEventListener("click", () => openEditModal(item.id));
+        div.querySelector(".btn-del").addEventListener("click", () => {
+          queueItems = queueItems.filter((x) => x.id !== item.id);
+          renderQueue();
+        });
+        container.appendChild(div);
+      });
+    }
+
+    function renderHistory() {
+      const list = getHistory();
+      const container = document.getElementById("historyList");
+      container.innerHTML = "";
+      if (!list.length) {
+        container.innerHTML = `<p style="color:var(--muted); margin:4px 0;">Todavía no has subido videos desde esta PWA.</p>`;
+        return;
+      }
+      list.forEach((rec) => {
+        const div = document.createElement("div");
+        div.className = "video-item";
+        div.innerHTML = `
+          <div class="video-meta">
+            <div class="video-file">${rec.filename} · ID: ${rec.videoId}</div>
+            <div class="video-title">${rec.title}</div>
+            <div class="badges">
+              <span class="badge">${rec.contentType}</span>
+              <span class="badge neutral">Bogotá: ${rec.scheduledBogota || "-"}</span>
+            </div>
+          </div>
+          <div class="video-actions">
+            <a class="btn btn-primary btn-sm" href="${rec.studioUrl}" target="_blank">Abrir Studio</a>
+            ${rec.firstComment ? `<button class="btn btn-secondary btn-sm btn-copy">Copiar comentario</button>` : ""}
+          </div>
+        `;
+        const copyBtn = div.querySelector(".btn-copy");
+        if (copyBtn) {
+          copyBtn.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(rec.firstComment);
+            showToast("Primer comentario copiado");
+          });
+        }
+        container.appendChild(div);
+      });
+    }
+
+    function openEditModal(id) {
+      const item = queueItems.find((x) => x.id === id);
+      if (!item || !item.analysis) return;
+      editingId = id;
+      const a = item.analysis;
+      document.getElementById("editFilename").textContent = item.file.name;
+      document.getElementById("editType").value = a.content_type;
+      document.getElementById("editTitle").value = a.title;
+      document.getElementById("editDescription").value = a.description;
+      document.getElementById("editTags").value = (a.tags || []).join(", ");
+      document.getElementById("editComment").value = a.first_comment || "";
+      document.getElementById("editModal").showModal();
+    }
+
+    document.getElementById("btnCancelEdit").addEventListener("click", () => {
+      document.getElementById("editModal").close();
+    });
+
+    document.getElementById("btnSaveEdit").addEventListener("click", () => {
+      const item = queueItems.find((x) => x.id === editingId);
+      if (!item) return;
+      item.analysis = {
+        ...item.analysis,
+        content_type: document.getElementById("editType").value,
+        title: document.getElementById("editTitle").value.trim().slice(0, 60),
+        description: document.getElementById("editDescription").value.trim(),
+        tags: document.getElementById("editTags").value.split(",").map((s) => s.trim().replace(/^#/, "")).filter(Boolean).slice(0, 12),
+        first_comment: document.getElementById("editComment").value.trim(),
+      };
+      document.getElementById("editModal").close();
+      showToast("Ficha SEO actualizada");
+      renderQueue();
+    });
+
+    // Dropzone
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      addFilesToQueue(e.dataTransfer.files);
+    });
+    fileInput.addEventListener("change", () => {
+      addFilesToQueue(fileInput.files);
+      fileInput.value = "";
+    });
+
+    function addFilesToQueue(fileList) {
+      for (const f of fileList) {
+        queueItems.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          file: f,
+          analysis: null,
+          scheduledBogota: null,
+          publishAtUtc: null,
+        });
+      }
+      renderQueue();
+    }
+
+    // Gemini chunked upload + analyze via Vercel API
+    async function analyzeOneWithGemini(item) {
+      const file = item.file;
+      const mimeType = file.type || "video/mp4";
+
+      addLog(`Iniciando subida a Gemini: ${file.name}`);
+      const initRes = await fetch("/api/cloud/gemini/init", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getPinHeaders() },
+        body: JSON.stringify({ filename: file.name, mime_type: mimeType, size_bytes: file.size }),
+      });
+      if (!initRes.ok) {
+        const err = await initRes.json().catch(() => ({ detail: initRes.statusText }));
+        throw new Error(err.detail || "Error iniciando subida a Gemini");
+      }
+      const { upload_url } = await initRes.json();
+
+      let offset = 0;
+      let fileInfo = null;
+      while (offset < file.size) {
+        const end = Math.min(offset + CHUNK_SIZE, file.size);
+        const slice = file.slice(offset, end);
+        const isFinal = end >= file.size;
+
+        const chunkRes = await fetch("/api/cloud/gemini/chunk", {
+          method: "POST",
+          headers: {
+            "X-Upload-Url": upload_url,
+            "X-Upload-Offset": String(offset),
+            "X-Upload-Final": isFinal ? "true" : "false",
+            ...getPinHeaders(),
+          },
+          body: slice,
+        });
+        if (!chunkRes.ok) {
+          const err = await chunkRes.json().catch(() => ({ detail: chunkRes.statusText }));
+          throw new Error(err.detail || "Error subiendo fragmento a Gemini");
+        }
+        const chunkData = await chunkRes.json();
+        offset = end;
+        setProgress(`Subiendo a Gemini: ${file.name}`, (offset / file.size) * 60);
+        if (isFinal) fileInfo = chunkData.file;
+      }
+
+      // Esperar estado ACTIVE
+      setProgress(`Procesando video en Gemini: ${file.name}`, 70);
+      let state = (fileInfo.state || "").toUpperCase();
+      for (let tries = 0; tries < 40 && !state.endsWith("ACTIVE"); tries++) {
+        if (state.endsWith("FAILED")) throw new Error("Gemini falló al procesar el video");
+        await new Promise((r) => setTimeout(r, 3000));
+        const stRes = await fetch(`/api/cloud/gemini/file-status?name=${encodeURIComponent(fileInfo.name)}`, {
+          headers: getPinHeaders(),
+        });
+        if (!stRes.ok) throw new Error("Error consultando estado en Gemini");
+        fileInfo = await stRes.json();
+        state = (fileInfo.state || "").toUpperCase();
+      }
+      if (!state.endsWith("ACTIVE")) throw new Error("Tiempo agotado esperando estado ACTIVE");
+
+      setProgress(`Generando ficha SEO: ${file.name}`, 85);
+      const anRes = await fetch("/api/cloud/gemini/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getPinHeaders() },
+        body: JSON.stringify({
+          file_name: fileInfo.name,
+          file_uri: fileInfo.uri,
+          mime_type: fileInfo.mimeType || mimeType,
+        }),
+      });
+      if (!anRes.ok) {
+        const err = await anRes.json().catch(() => ({ detail: anRes.statusText }));
+        throw new Error(err.detail || "Error en análisis SEO de Gemini");
+      }
+      const { analysis } = await anRes.json();
+      setProgress(`Listo: ${file.name}`, 100);
+      return analysis;
+    }
+
+    document.getElementById("btnAnalyze").addEventListener("click", async () => {
+      const pending = queueItems.filter((x) => !x.analysis);
+      if (!pending.length) {
+        showToast("Todos los videos en cola ya están analizados");
+        return;
+      }
+      document.getElementById("btnAnalyze").disabled = true;
+      document.getElementById("btnPublish").disabled = true;
+      try {
+        for (const item of pending) {
+          try {
+            item.analysis = await analyzeOneWithGemini(item);
+            addLog(`[OK] ${item.file.name} -> [${item.analysis.content_type}] ${item.analysis.title}`, "success");
+            renderQueue();
+          } catch (err) {
+            addLog(`[ERROR] ${item.file.name}: ${err.message}`, "error");
+          }
+        }
+        showToast("Análisis con Gemini finalizado");
+      } finally {
+        document.getElementById("btnAnalyze").disabled = false;
+        document.getElementById("btnPublish").disabled = false;
+      }
+    });
+
+    // Google Identity Services OAuth para YouTube en navegador
+    function initGoogleOAuth() {
+      if (!appConfig.youtube_client_id || !window.google?.accounts?.oauth2) return;
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: appConfig.youtube_client_id,
+        scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl",
+        callback: (resp) => {
+          if (resp.access_token) {
+            ytAccessToken = resp.access_token;
+            const btn = document.getElementById("btnConnectYt");
+            btn.textContent = "YouTube Conectado";
+            showToast("Canal de YouTube conectado");
+          }
+        },
+      });
+    }
+
+    document.getElementById("btnConnectYt").addEventListener("click", () => {
+      if (!appConfig.youtube_client_id) {
+        alert("Falta configurar YOUTUBE_WEB_CLIENT_ID en las variables de entorno de Vercel.");
+        return;
+      }
+      if (!tokenClient) initGoogleOAuth();
+      if (!tokenClient) {
+        alert("Aún está cargando Google Sign-In. Intenta de nuevo en 2 segundos.");
+        return;
+      }
+      tokenClient.requestAccessToken({ prompt: ytAccessToken ? "" : "consent" });
+    });
+
+    async function startYouTubeResumableSession(file, metadataBody) {
+      const res = await fetch(
+        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${ytAccessToken}`,
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Length": String(file.size),
+            "X-Upload-Content-Type": file.type || "video/mp4",
+          },
+          body: JSON.stringify(metadataBody),
+        }
+      );
+      if (!res.ok) {
+        const text = await res.text();
+        const err = new Error(text);
+        err.status = res.status;
+        throw err;
+      }
+      const uploadUrl = res.headers.get("Location");
+      if (!uploadUrl) throw new Error("YouTube no devolvió la URL resumible (Location).");
+      return uploadUrl;
+    }
+
+    function putVideoDirectToYouTube(uploadUrl, file, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) onProgress((e.loaded / e.total) * 100);
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(JSON.parse(xhr.responseText));
+          } else {
+            reject(new Error(`YouTube HTTP ${xhr.status}: ${xhr.responseText.slice(0, 250)}`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Error de red subiendo directo a YouTube"));
+        xhr.send(file);
+      });
+    }
+
+    async function uploadOneToYouTube(item, scheduleEnabled) {
+      const a = item.analysis;
+      const snippet = {
+        title: a.title,
+        description: a.description,
+        tags: a.tags,
+        categoryId: "26",
+        defaultLanguage: "es-419",
+        defaultAudioLanguage: "es-419",
+      };
+
+      const status = {
+        privacyStatus: "private",
+        selfDeclaredMadeForKids: false,
+      };
+      if (scheduleEnabled && item.publishAtUtc) {
+        status.publishAt = item.publishAtUtc;
+      }
+
+      let uploadUrl;
+      let fallbackUsed = false;
+      try {
+        uploadUrl = await startYouTubeResumableSession(item.file, { snippet, status });
+      } catch (err) {
+        if (scheduleEnabled && (err.status === 400 || err.status === 403)) {
+          fallbackUsed = true;
+          uploadUrl = await startYouTubeResumableSession(item.file, {
+            snippet,
+            status: { privacyStatus: "private", selfDeclaredMadeForKids: false },
+          });
+        } else {
+          throw err;
+        }
+      }
+
+      const ytData = await putVideoDirectToYouTube(uploadUrl, item.file, (pct) => {
+        setProgress(`Subiendo a YouTube: ${item.file.name}`, pct);
+      });
+      const videoId = ytData.id;
+
+      // Primer comentario no fatal
+      if (a.first_comment) {
+        try {
+          await new Promise((r) => setTimeout(r, 4000));
+          await fetch("https://www.googleapis.com/youtube/v3/commentThreads?part=snippet", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${ytAccessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              snippet: {
+                videoId,
+                topLevelComment: { snippet: { textOriginal: a.first_comment } },
+              },
+            }),
+          });
+        } catch {}
+      }
+
+      return { videoId, fallbackUsed };
+    }
+
+    document.getElementById("btnPublish").addEventListener("click", async () => {
+      if (!ytAccessToken) {
+        alert("Primero haz clic en 'Conectar YouTube' arriba a la derecha.");
+        return;
+      }
+      const ready = queueItems.filter((x) => x.analysis);
+      if (!ready.length) {
+        alert("Primero analiza al menos un video con Gemini.");
+        return;
+      }
+      const maxUploads = Number(document.getElementById("inputMaxUploads").value) || 5;
+      const scheduleEnabled = document.getElementById("chkSchedule").checked;
+      const batch = ready.slice(0, maxUploads);
+
+      if (!confirm(`¿Subir ${batch.length} video(s) a YouTube?`)) return;
+
+      document.getElementById("btnAnalyze").disabled = true;
+      document.getElementById("btnPublish").disabled = true;
+
+      try {
+        for (const item of batch) {
+          try {
+            addLog(`Subiendo ${item.file.name} -> ${item.analysis.title}`);
+            const { videoId, fallbackUsed } = await uploadOneToYouTube(item, scheduleEnabled);
+            const studioUrl = `https://studio.youtube.com/video/${videoId}/edit`;
+            saveHistoryItem({
+              filename: item.file.name,
+              videoId,
+              studioUrl,
+              title: item.analysis.title,
+              contentType: item.analysis.content_type,
+              scheduledBogota: item.scheduledBogota,
+              firstComment: item.analysis.first_comment,
+              uploadedAt: new Date().toISOString(),
+            });
+            queueItems = queueItems.filter((x) => x.id !== item.id);
+            renderQueue();
+            addLog(
+              `[OK] ${item.file.name} subido${fallbackUsed ? " (privado sin publishAt)" : ""} -> ${studioUrl}`,
+              "success"
+            );
+          } catch (err) {
+            addLog(`[ERROR] ${item.file.name}: ${err.message}`, "error");
+            if (String(err.message).includes("quotaExceeded")) break;
+          }
+        }
+        showToast("Tanda finalizada");
+      } finally {
+        document.getElementById("btnAnalyze").disabled = false;
+        document.getElementById("btnPublish").disabled = false;
+      }
+    });
+
+    document.getElementById("btnSavePin").addEventListener("click", () => {
+      const val = document.getElementById("inputPin").value.trim();
+      localStorage.setItem(PIN_KEY, val);
+      document.getElementById("pinCard").classList.add("hidden");
+      showToast("PIN guardado en este dispositivo");
+    });
+
+    ["inputStartDate", "inputTime", "inputInterval"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", renderQueue);
+    });
+
+    async function bootstrap() {
+      const res = await fetch("/api/cloud/config");
+      appConfig = await res.json();
+
+      document.getElementById("pillGemini").innerHTML =
+        `<span class="dot ${appConfig.gemini_configured ? "" : "off"}"></span> Gemini (${appConfig.gemini_model})`;
+
+      const missing = [];
+      if (!appConfig.gemini_configured) missing.push("GEMINI_API_KEY");
+      if (!appConfig.youtube_client_id) missing.push("YOUTUBE_WEB_CLIENT_ID");
+      if (missing.length) {
+        const box = document.getElementById("setupAlert");
+        box.classList.remove("hidden");
+        box.innerHTML = `Faltan variables de entorno en Vercel: <strong>${missing.join(", ")}</strong>. Configúralas en Project Settings → Environment Variables y redespliega.`;
+      }
+
+      if (appConfig.pin_required && !localStorage.getItem(PIN_KEY)) {
+        document.getElementById("pinCard").classList.remove("hidden");
+      }
+
+      document.getElementById("inputStartDate").value = defaultStartDateBogota();
+      renderQueue();
+      renderHistory();
+      setTimeout(initGoogleOAuth, 800);
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

@@ -28,7 +28,7 @@ jobs:
           pip install -r requirements.txt pytest httpx
 
       - name: Syntax check
-        run: python -m py_compile brand_context.py gemini_analyzer.py scheduler.py youtube_uploader.py main.py web_app.py
+        run: python -m py_compile brand_context.py gemini_analyzer.py scheduler.py youtube_uploader.py main.py web_app.py api/index.py
 
       - name: Run unit tests
         run: pytest -v
