@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#235c36" />
+  <title>Frescura Natural — Shorts Studio</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <style>
+    :root {
+      --green-900: #184126;
+      --green-800: #235c36;
+      --green-700: #2f7446;
+      --green-100: #e7f3ea;
+      --bg: #f5f7f4;
+      --card: #ffffff;
+      --text: #1c241e;
+      --muted: #5c6b60;
+      --border: #dfe6e0;
+      --warn-bg: #fff6e0;
+      --warn-fg: #8a5a00;
+      --err-bg: #fdecec;
+      --err-fg: #a42424;
+      --radius: 14px;
+      --shadow: 0 4px 18px rgba(24, 65, 38, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: linear-gradient(135deg, var(--green-900), var(--green-700));
+      color: #fff;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 40px; height: 40px; border-radius: 10px; }
+    .brand h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .brand p { margin: 0; font-size: 0.82rem; opacity: 0.88; }
+    .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      background: rgba(255,255,255,0.16);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #7cf29c; display: inline-block; }
+    .dot.off { background: #ffb3b3; }
+
+    main { max-width: 1120px; margin: 22px auto; padding: 0 16px 48px; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 1.65rem; font-weight: 700; color: var(--green-800); margin-top: 4px; }
+    .stat-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; word-break: break-all; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .tab-btn.active { background: var(--green-800); color: #fff; border-color: var(--green-800); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--green-900); }
+
+    .dropzone {
+      border: 2px dashed #9fc2a8;
+      background: #f9fcf9;
+      border-radius: var(--radius);
+      padding: 26px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .dropzone.dragover { background: var(--green-100); border-color: var(--green-700); }
+    .dropzone strong { color: var(--green-800); }
+    .dropzone p { margin: 6px 0 0; font-size: 0.85rem; color: var(--muted); }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    input[type="text"], input[type="date"], input[type="time"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; margin: 6px 0 12px; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--green-800); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--green-900); }
+    .btn-secondary { background: var(--green-100); color: var(--green-900); }
+    .btn-danger { background: var(--err-bg); color: var(--err-fg); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
+
+    .progress-box {
+      display: none;
+      background: #f2f7f3;
+      border: 1px solid #cce0d1;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .progress-box.visible { display: block; }
+    .bar-bg { height: 10px; background: #dce8df; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .bar-fill { height: 100%; width: 0%; background: var(--green-700); transition: width 0.25s; }
+    .log-list {
+      max-height: 150px;
+      overflow-y: auto;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.78rem;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .log-line { margin: 2px 0; }
+    .log-success { color: var(--green-800); }
+    .log-warning { color: var(--warn-fg); }
+    .log-error { color: var(--err-fg); }
+
+    .video-list { display: flex; flex-direction: column; gap: 10px; }
+    .video-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #fcfdfc;
+    }
+    .video-meta { flex: 1; min-width: 240px; }
+    .video-title { font-weight: 700; font-size: 0.98rem; color: var(--text); margin: 4px 0; }
+    .video-file { font-size: 0.8rem; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--green-100);
+      color: var(--green-900);
+    }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge.neutral { background: #eef1ef; color: #47544a; }
+    .video-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    dialog {
+      border: none;
+      border-radius: 16px;
+      padding: 20px;
+      max-width: 640px;
+      width: 94%;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.25);
+    }
+    dialog::backdrop { background: rgba(15, 25, 18, 0.55); }
+    .modal-grid { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 16px; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--green-900);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="/static/icon.svg" alt="Frescura Natural" />
+      <div>
+        <h1>Frescura Natural — Shorts Studio</h1>
+        <p>Análisis SEO con Gemini + Programación YouTube Shorts</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="pill" id="pillGemini"><span class="dot"></span> Gemini</span>
+      <span class="pill" id="pillYouTube"><span class="dot"></span> YouTube</span>
+      <button class="btn btn-secondary btn-sm hidden" id="btnInstallPwa">Instalar App</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Por subir</div>
+        <div class="stat-value" id="statPending">0</div>
+        <div class="stat-sub">En videos_por_subir/</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Subidos</div>
+        <div class="stat-value" id="statUploaded">0</div>
+        <div class="stat-sub">Con ficha en videos_subidos/</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Modelo IA</div>
+        <div class="stat-value" style="font-size:1.05rem; margin-top:10px;" id="statModel">-</div>
+        <div class="stat-sub">Capa gratuita Gemini</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Acceso desde celular (Wi-Fi)</div>
+        <div class="stat-value" style="font-size:0.95rem; margin-top:10px;" id="statLan">-</div>
+        <div class="stat-sub">Abre esta URL en tu celular para subir videos directo</div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="pending">Videos por subir</button>
+      <button class="tab-btn" data-tab="uploaded">Historial de subidos</button>
+    </div>
+
+    <div id="progressBox" class="progress-box">
+      <div style="display:flex; justify-content:space-between; font-weight:600; font-size:0.9rem;">
+        <span id="progressTitle">Procesando...</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="bar-bg"><div id="progressFill" class="bar-fill"></div></div>
+      <div id="logList" class="log-list"></div>
+    </div>
+
+    <!-- TAB: PENDING -->
+    <section id="tabPending">
+      <div class="card">
+        <h2>1. Agregar videos verticales</h2>
+        <div id="dropzone" class="dropzone">
+          <strong>Arrastra tus videos aquí o haz clic para seleccionarlos</strong>
+          <p>Formatos soportados: .mp4, .mov, .mkv, .webm (ideal 1080×1920 sin marca de agua)</p>
+          <input type="file" id="fileInput" multiple accept="video/*,.mp4,.mov,.mkv,.webm,.m4v" class="hidden" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Programación y acciones</h2>
+        <div class="controls-row">
+          <label class="field">
+            Fecha de inicio (Bogotá)
+            <input type="date" id="inputStartDate" />
+          </label>
+          <label class="field">
+            Hora (Bogotá)
+            <input type="time" id="inputTime" value="19:00" />
+          </label>
+          <label class="field">
+            Intervalo (días)
+            <input type="number" id="inputInterval" min="1" max="30" value="2" />
+          </label>
+          <label class="field">
+            Máx. subidas por tanda
+            <input type="number" id="inputMaxUploads" min="1" max="15" value="5" />
+          </label>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkSchedule" checked />
+          Programar fecha automáticamente (<code>publishAt</code> en YouTube)
+        </label>
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="btnAnalyze">Analizar con Gemini</button>
+          <button class="btn btn-primary" id="btnPublish">Subir tanda a YouTube</button>
+          <button class="btn btn-secondary" id="btnRefresh">Actualizar lista</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. Cola ordenada y fichas SEO</h2>
+        <div id="pendingList" class="video-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB: UPLOADED -->
+    <section id="tabUploaded" class="hidden">
+      <div class="card">
+        <h2>Videos subidos a YouTube</h2>
+        <div id="uploadedList" class="video-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL EDICION SEO -->
+  <dialog id="editModal">
+    <h2 style="margin:0; color:var(--green-900);">Editar ficha SEO</h2>
+    <p id="editFilename" style="margin:4px 0 0; font-size:0.84rem; color:var(--muted);"></p>
+    <div class="modal-grid">
+      <label class="field">
+        Tipo de contenido
+        <select id="editType">
+          <option value="estacional">estacional</option>
+          <option value="educativo">educativo</option>
+          <option value="producto">producto</option>
+        </select>
+      </label>
+      <label class="field">
+        Título SEO (máx. 60 caracteres)
+        <input type="text" id="editTitle" maxlength="60" />
+      </label>
+      <label class="field">
+        Descripción (incluye #Shorts)
+        <textarea id="editDescription"></textarea>
+      </label>
+      <label class="field">
+        Tags (separados por coma, sin #)
+        <input type="text" id="editTags" />
+      </label>
+      <label class="field">
+        Primer comentario
+        <textarea id="editComment" style="min-height:64px;"></textarea>
+      </label>
+    </div>
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button class="btn btn-secondary" id="btnCancelEdit">Cancelar</button>
+      <button class="btn btn-primary" id="btnSaveEdit">Guardar cambios</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let deferredPrompt = null;
+    let currentEditingItem = null;
+    let activePoll = null;
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("btnInstallPwa").classList.remove("hidden");
+    });
+
+    document.getElementById("btnInstallPwa").addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById("btnInstallPwa").classList.add("hidden");
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3200);
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        document.getElementById("tabPending").classList.toggle("hidden", tab !== "pending");
+        document.getElementById("tabUploaded").classList.toggle("hidden", tab !== "uploaded");
+        if (tab === "uploaded") loadUploaded();
+      });
+    });
+
+    async function loadStatus() {
+      const res = await fetch("/api/status");
+      const s = await res.json();
+      document.getElementById("statPending").textContent = s.pending_count;
+      document.getElementById("statUploaded").textContent = s.uploaded_count;
+      document.getElementById("statModel").textContent = s.gemini_model;
+      document.getElementById("statLan").textContent = s.lan_url;
+
+      const startInput = document.getElementById("inputStartDate");
+      if (!startInput.value) startInput.value = s.suggested_start_date;
+
+      document.getElementById("pillGemini").innerHTML =
+        `<span class="dot ${s.gemini_configured ? "" : "off"}"></span> Gemini ${s.gemini_configured ? "OK" : "Sin API key"}`;
+      document.getElementById("pillYouTube").innerHTML =
+        `<span class="dot ${s.youtube_authorized ? "" : "off"}"></span> YouTube ${s.youtube_authorized ? "Autorizado" : "Pendiente OAuth"}`;
+    }
+
+    async function loadPending() {
+      const start = document.getElementById("inputStartDate").value;
+      const timeStr = document.getElementById("inputTime").value || "19:00";
+      const interval = document.getElementById("inputInterval").value || 2;
+      const params = new URLSearchParams({
+        interval_days: interval,
+        time_str: timeStr,
+        continue_schedule: "true",
+      });
+      if (start) params.set("start_date", start);
+
+      const res = await fetch("/api/videos/pending?" + params.toString());
+      const data = await res.json();
+      const container = document.getElementById("pendingList");
+      container.innerHTML = "";
+
+      if (!data.items.length) {
+        container.innerHTML = `<p style="color:var(--muted); margin:4px 0;">No hay videos pendientes. Arrastra tus archivos arriba para comenzar.</p>`;
+        return;
+      }
+
+      data.items.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "video-item";
+
+        const a = item.analysis;
+        const badges = [];
+        if (item.analyzed && a) {
+          badges.push(`<span class="badge">${a.content_type}</span>`);
+          if (item.scheduled_bogota) {
+            badges.push(`<span class="badge neutral">Programado: ${item.scheduled_bogota} Bogotá</span>`);
+          }
+          if (a.policy_check?.has_commercial_audio_risk) {
+            badges.push(`<span class="badge warn">Alerta: Audio/Copyright</span>`);
+          }
+          if (a.policy_check?.has_medical_claim_risk) {
+            badges.push(`<span class="badge warn">Alerta: Afirmación médica</span>`);
+          }
+        } else {
+          badges.push(`<span class="badge neutral">Sin analizar aún</span>`);
+        }
+
+        const warningsHtml = (a?.policy_check?.warnings || [])
+          .map((w) => `<div style="font-size:0.8rem; color:var(--warn-fg); margin-top:4px;">! ${w}</div>`)
+          .join("");
+
+        div.innerHTML = `
+          <div class="video-meta">
+            <div class="video-file">#${idx + 1} · ${item.filename} (${item.size_mb} MB)</div>
+            <div class="video-title">${a ? a.title : "Haz clic en 'Analizar con Gemini' para generar la ficha SEO"}</div>
+            <div class="badges">${badges.join("")}</div>
+            ${warningsHtml}
+          </div>
+          <div class="video-actions">
+            ${a ? `<button class="btn btn-secondary btn-sm btn-edit">Editar SEO</button>` : ""}
+            <button class="btn btn-danger btn-sm btn-del">Quitar</button>
+          </div>
+        `;
+
+        const editBtn = div.querySelector(".btn-edit");
+        if (editBtn) {
+          editBtn.addEventListener("click", () => openEditModal(item));
+        }
+        div.querySelector(".btn-del").addEventListener("click", async () => {
+          if (!confirm(`¿Quitar "${item.filename}" de videos_por_subir/?`)) return;
+          await fetch(`/api/videos/pending/${encodeURIComponent(item.filename)}`, { method: "DELETE" });
+          showToast("Video eliminado de la cola");
+          await refreshAll();
+        });
+        container.appendChild(div);
+      });
+    }
+
+    async function loadUploaded() {
+      const res = await fetch("/api/videos/uploaded");
+      const data = await res.json();
+      const container = document.getElementById("uploadedList");
+      container.innerHTML = "";
+
+      if (!data.items.length) {
+        container.innerHTML = `<p style="color:var(--muted); margin:4px 0;">Todavía no hay videos subidos.</p>`;
+        return;
+      }
+
+      data.items.forEach((rec) => {
+        const div = document.createElement("div");
+        div.className = "video-item";
+        const comment = rec.analysis?.first_comment || "";
+        const dateLabel = (rec.suggested_publish_at_bogota || "").slice(0, 16).replace("T", " ");
+        div.innerHTML = `
+          <div class="video-meta">
+            <div class="video-file">${rec.filename} · ID: ${rec.video_id}</div>
+            <div class="video-title">${rec.analysis?.title || rec.filename}</div>
+            <div class="badges">
+              <span class="badge">${rec.analysis?.content_type || "short"}</span>
+              <span class="badge neutral">Fecha Bogotá: ${dateLabel || "-"}</span>
+              <span class="badge ${rec.comment_posted ? "" : "warn"}">${rec.comment_posted ? "Comentario publicado" : "Copiar comentario en Studio"}</span>
+            </div>
+          </div>
+          <div class="video-actions">
+            <a class="btn btn-primary btn-sm" href="${rec.studio_url}" target="_blank" style="text-decoration:none;">Abrir Studio</a>
+            ${comment ? `<button class="btn btn-secondary btn-sm btn-copy">Copiar comentario</button>` : ""}
+          </div>
+        `;
+        const copyBtn = div.querySelector(".btn-copy");
+        if (copyBtn) {
+          copyBtn.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(comment);
+            showToast("Primer comentario copiado al portapapeles");
+          });
+        }
+        container.appendChild(div);
+      });
+    }
+
+    function openEditModal(item) {
+      currentEditingItem = item;
+      const a = item.analysis;
+      document.getElementById("editFilename").textContent = item.filename;
+      document.getElementById("editType").value = a.content_type;
+      document.getElementById("editTitle").value = a.title;
+      document.getElementById("editDescription").value = a.description;
+      document.getElementById("editTags").value = (a.tags || []).join(", ");
+      document.getElementById("editComment").value = a.first_comment || "";
+      document.getElementById("editModal").showModal();
+    }
+
+    document.getElementById("btnCancelEdit").addEventListener("click", () => {
+      document.getElementById("editModal").close();
+    });
+
+    document.getElementById("btnSaveEdit").addEventListener("click", async () => {
+      if (!currentEditingItem) return;
+      const updated = {
+        ...currentEditingItem.analysis,
+        content_type: document.getElementById("editType").value,
+        title: document.getElementById("editTitle").value.trim(),
+        description: document.getElementById("editDescription").value.trim(),
+        tags: document.getElementById("editTags").value.split(",").map((s) => s.trim()).filter(Boolean),
+        first_comment: document.getElementById("editComment").value.trim(),
+      };
+      const res = await fetch(`/api/analysis/${encodeURIComponent(currentEditingItem.filename)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updated),
+      });
+      if (res.ok) {
+        document.getElementById("editModal").close();
+        showToast("Ficha SEO guardada");
+        await loadPending();
+      } else {
+        showToast("Error guardando cambios");
+      }
+    });
+
+    // Dropzone upload
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) await sendFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener("change", async () => {
+      if (fileInput.files.length) await sendFiles(fileInput.files);
+      fileInput.value = "";
+    });
+
+    async function sendFiles(fileList) {
+      const fd = new FormData();
+      for (const f of fileList) fd.append("files", f);
+      showToast(`Copiando ${fileList.length} video(s)...`);
+      const res = await fetch("/api/videos/upload-files", { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        showToast(`${data.count} video(s) agregados a la cola`);
+        await refreshAll();
+      } else {
+        const err = await res.json().catch(() => ({ detail: "Error subiendo archivo" }));
+        alert(err.detail);
+      }
+    }
+
+    function pollJob(jobId, label) {
+      const box = document.getElementById("progressBox");
+      const title = document.getElementById("progressTitle");
+      const pct = document.getElementById("progressPct");
+      const fill = document.getElementById("progressFill");
+      const logList = document.getElementById("logList");
+      box.classList.add("visible");
+
+      if (activePoll) clearInterval(activePoll);
+      activePoll = setInterval(async () => {
+        const res = await fetch(`/api/jobs/${jobId}`);
+        const job = await res.json();
+        title.textContent = job.current_file
+          ? `${label}: ${job.current_file} (${job.completed}/${job.total})`
+          : `${label} (${job.completed}/${job.total})`;
+        pct.textContent = `${job.current_progress}%`;
+        fill.style.width = `${job.current_progress}%`;
+        logList.innerHTML = (job.logs || [])
+          .map((l) => `<div class="log-line log-${l.level}">[${l.time}] ${l.message}</div>`)
+          .join("");
+        logList.scrollTop = logList.scrollHeight;
+
+        if (job.status === "done" || job.status === "error") {
+          clearInterval(activePoll);
+          activePoll = null;
+          setButtonsDisabled(false);
+          showToast(job.status === "done" ? `${label} completado` : `Error: ${job.error}`);
+          await refreshAll();
+        }
+      }, 1000);
+    }
+
+    function setButtonsDisabled(disabled) {
+      document.getElementById("btnAnalyze").disabled = disabled;
+      document.getElementById("btnPublish").disabled = disabled;
+    }
+
+    document.getElementById("btnAnalyze").addEventListener("click", async () => {
+      setButtonsDisabled(true);
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          force: false,
+          start_date: document.getElementById("inputStartDate").value || null,
+          interval_days: Number(document.getElementById("inputInterval").value) || 2,
+          time_str: document.getElementById("inputTime").value || "19:00",
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail);
+        setButtonsDisabled(false);
+        return;
+      }
+      const { job_id } = await res.json();
+      pollJob(job_id, "Análisis Gemini");
+    });
+
+    document.getElementById("btnPublish").addEventListener("click", async () => {
+      if (!confirm("¿Deseas subir esta tanda a YouTube con la programación actual?")) return;
+      setButtonsDisabled(true);
+      const res = await fetch("/api/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          schedule: document.getElementById("chkSchedule").checked,
+          start_date: document.getElementById("inputStartDate").value || null,
+          continue_schedule: true,
+          interval_days: Number(document.getElementById("inputInterval").value) || 2,
+          time_str: document.getElementById("inputTime").value || "19:00",
+          max_uploads: Number(document.getElementById("inputMaxUploads").value) || 5,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail);
+        setButtonsDisabled(false);
+        return;
+      }
+      const { job_id } = await res.json();
+      pollJob(job_id, "Subida a YouTube");
+    });
+
+    document.getElementById("btnRefresh").addEventListener("click", refreshAll);
+    ["inputStartDate", "inputTime", "inputInterval"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", loadPending);
+    });
+
+    async function refreshAll() {
+      await loadStatus();
+      await loadPending();
+      await loadUploaded();
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

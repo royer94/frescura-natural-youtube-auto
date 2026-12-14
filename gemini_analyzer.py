@@ -80,6 +80,37 @@ def _cache_file_for(video_path: Path, cache_dir: Path, model: str) -> Path:
     return cache_dir / f"{video_path.stem}.{digest}.json"
 
 
+def load_cached_analysis(
+    video_path: Path,
+    *,
+    cache_dir: Path,
+    model: str | None = None,
+) -> ShortAnalysis | None:
+    """Devuelve la ficha SEO en caché para un video si existe."""
+    resolved_model = model or os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+    cache_path = _cache_file_for(video_path, cache_dir, resolved_model)
+    if not cache_path.exists():
+        return None
+    cached_data = json.loads(cache_path.read_text(encoding="utf-8"))
+    return _normalize_analysis(ShortAnalysis.model_validate(cached_data))
+
+
+def save_cached_analysis(
+    video_path: Path,
+    analysis: ShortAnalysis,
+    *,
+    cache_dir: Path,
+    model: str | None = None,
+) -> ShortAnalysis:
+    """Guarda (normalizada) una ficha SEO editada manualmente en el caché local."""
+    resolved_model = model or os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    normalized = _normalize_analysis(analysis)
+    cache_path = _cache_file_for(video_path, cache_dir, resolved_model)
+    cache_path.write_text(normalized.model_dump_json(indent=2), encoding="utf-8")
+    return normalized
+
+
 def _wait_until_active(client: genai.Client, file_name: str, timeout: int = POLL_TIMEOUT_SECONDS):
     """Espera hasta que el archivo remoto en Gemini File API pase a estado ACTIVE."""
     deadline = time.monotonic() + timeout

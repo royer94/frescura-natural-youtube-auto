@@ -11,6 +11,19 @@ Aplicación CLI en Python (Windows y macOS) para analizar videos verticales con 
 
 ---
 
+## 0. Modo App de Escritorio y PWA (sin usar PowerShell)
+
+No necesitas usar la terminal en tu día a día:
+1. Haz doble clic en **`Iniciar_Frescura_Natural.vbs`** (o **`Iniciar_Frescura_Natural.bat`**).
+2. Se abrirá automáticamente la interfaz **Frescura Natural — Shorts Studio** en una ventana de escritorio limpia (`http://localhost:8765`), donde podrás:
+   - Arrastrar y soltar tus videos (o subirlos directo desde tu celular usando la URL de Wi-Fi local que muestra el panel).
+   - Analizar con Gemini, **editar manualmente** títulos, descripciones, tags y comentarios antes de subir.
+   - Subir y programar tu tanda a YouTube con barra de progreso en vivo.
+   - Ver el historial de subidos con botón **Abrir Studio** y **Copiar comentario**.
+3. **Instalar como PWA:** en Chrome o Edge haz clic en el botón **Instalar App** (en el encabezado o en la barra de direcciones) para anclarla en tu escritorio/menú Inicio como una app nativa.
+
+---
+
 ## 1. Instalación local (Windows / macOS)
 
 ```bash
