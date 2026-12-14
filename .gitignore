@@ -1,0 +1,23 @@
+# Secretos y credenciales locales (NUNCA subir a GitHub)
+.env
+client_secret.json
+token.json
+
+# Carpetas de trabajo con videos y cachés locales
+videos_por_subir/*
+!videos_por_subir/.gitkeep
+videos_subidos/*
+!videos_subidos/.gitkeep
+errores/*
+!errores/.gitkeep
+.cache_analisis/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+Thumbs.db
