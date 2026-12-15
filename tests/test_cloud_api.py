@@ -13,6 +13,7 @@ def test_cloud_config_endpoint(monkeypatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     monkeypatch.setenv("YOUTUBE_WEB_CLIENT_ID", "123.apps.googleusercontent.com")
+    monkeypatch.setenv("YOUTUBE_WEB_CLIENT_SECRET", "secret-xyz")
     monkeypatch.delenv("APP_PIN", raising=False)
 
     res = client.get("/api/cloud/config")
@@ -21,7 +22,16 @@ def test_cloud_config_endpoint(monkeypatch) -> None:
     assert data["gemini_configured"] is True
     assert data["gemini_model"] == "gemini-3.5-flash-lite"
     assert data["youtube_client_id"] == "123.apps.googleusercontent.com"
+    assert data["persistent_auth_enabled"] is True
     assert data["pin_required"] is False
+
+    tok_res = client.get("/api/cloud/auth/token")
+    assert tok_res.status_code == 200
+    assert tok_res.json()["connected"] is False
+
+    out_res = client.post("/api/cloud/auth/logout")
+    assert out_res.status_code == 200
+    assert out_res.json()["connected"] is False
 
 
 def test_cloud_pin_protection(monkeypatch) -> None:

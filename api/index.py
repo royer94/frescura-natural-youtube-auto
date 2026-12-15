@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import os
+import secrets
 import sys
+import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Request
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import Cookie, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 # Asegura que los módulos raíz (brand_context, gemini_analyzer) sean importables en Vercel.
@@ -21,6 +28,15 @@ from brand_context import build_analysis_prompt
 from gemini_analyzer import DEFAULT_GEMINI_MODEL, ShortAnalysis, _normalize_analysis
 
 GEMINI_BASE = "https://generativelanguage.googleapis.com"
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+YOUTUBE_SCOPES = (
+    "https://www.googleapis.com/auth/youtube.upload "
+    "https://www.googleapis.com/auth/youtube.force-ssl"
+)
+SESSION_COOKIE_NAME = "fn_yt_session"
+STATE_COOKIE_NAME = "fn_oauth_state"
+SESSION_MAX_AGE_SECONDS = 7 * 24 * 3600  # 7 días
 
 app = FastAPI(title="Frescura Natural Shorts Cloud API")
 
@@ -66,15 +82,214 @@ def _get_gemini_model() -> str:
     return os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
 
 
+def _get_yt_oauth_config() -> tuple[str, str]:
+    client_id = os.getenv("YOUTUBE_WEB_CLIENT_ID", "").strip()
+    client_secret = os.getenv("YOUTUBE_WEB_CLIENT_SECRET", "").strip()
+    return client_id, client_secret
+
+
+def _get_fernet() -> Fernet:
+    _, client_secret = _get_yt_oauth_config()
+    seed = f"{client_secret}:{os.getenv('APP_PIN', '')}:fn-yt-v1".encode("utf-8")
+    key = base64.urlsafe_b64encode(hashlib.sha256(seed).digest())
+    return Fernet(key)
+
+
+def _build_callback_url(request: Request) -> str:
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    return f"{proto}://{host}/api/cloud/auth/callback"
+
+
+def _is_https_request(request: Request) -> bool:
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or ""
+    return proto.lower() == "https"
+
+
 @app.get("/api/cloud/config")
 def get_cloud_config() -> dict[str, Any]:
+    client_id, client_secret = _get_yt_oauth_config()
     return {
         "brand": "Frescura Natural Cosméticos",
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "gemini_model": _get_gemini_model(),
-        "youtube_client_id": os.getenv("YOUTUBE_WEB_CLIENT_ID", "").strip(),
+        "youtube_client_id": client_id,
+        "persistent_auth_enabled": bool(client_id and client_secret),
         "pin_required": bool(os.getenv("APP_PIN", "").strip()),
     }
+
+
+@app.get("/api/cloud/auth/login")
+def yt_oauth_login(request: Request) -> RedirectResponse:
+    """Inicia flujo OAuth con refresh_token para mantener sesión activa hasta 7 días."""
+    client_id, client_secret = _get_yt_oauth_config()
+    if not client_id or not client_secret:
+        raise HTTPException(
+            status_code=500,
+            detail="Falta configurar YOUTUBE_WEB_CLIENT_ID y YOUTUBE_WEB_CLIENT_SECRET en Vercel.",
+        )
+
+    state = secrets.token_urlsafe(24)
+    redirect_uri = _build_callback_url(request)
+    params = urlencode(
+        {
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": YOUTUBE_SCOPES,
+            "access_type": "offline",
+            "prompt": "consent",
+            "state": state,
+        }
+    )
+    resp = RedirectResponse(url=f"{GOOGLE_AUTH_URL}?{params}", status_code=302)
+    resp.set_cookie(
+        key=STATE_COOKIE_NAME,
+        value=state,
+        max_age=600,
+        httponly=True,
+        secure=_is_https_request(request),
+        samesite="lax",
+    )
+    return resp
+
+
+@app.get("/api/cloud/auth/callback")
+async def yt_oauth_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    fn_oauth_state: str | None = Cookie(default=None),
+) -> RedirectResponse:
+    """Recibe el código de Google, obtiene refresh_token y guarda cookie cifrada de 7 días."""
+    if error:
+        return RedirectResponse(url=f"/?yt_error={error}", status_code=302)
+    if not code or not state or not fn_oauth_state or not secrets.compare_digest(state, fn_oauth_state):
+        return RedirectResponse(url="/?yt_error=invalid_state", status_code=302)
+
+    client_id, client_secret = _get_yt_oauth_config()
+    redirect_uri = _build_callback_url(request)
+
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        token_resp = await client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "code": code,
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": redirect_uri,
+                "grant_type": "authorization_code",
+            },
+        )
+        if token_resp.status_code >= 400:
+            return RedirectResponse(url="/?yt_error=token_exchange_failed", status_code=302)
+        token_data = token_resp.json()
+
+    session_payload = {
+        "access_token": token_data.get("access_token", ""),
+        "refresh_token": token_data.get("refresh_token", ""),
+        "expires_at": int(time.time()) + int(token_data.get("expires_in", 3500)),
+    }
+    encrypted = _get_fernet().encrypt(json.dumps(session_payload).encode("utf-8")).decode("ascii")
+
+    resp = RedirectResponse(url="/?yt_connected=1", status_code=302)
+    resp.delete_cookie(STATE_COOKIE_NAME)
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=encrypted,
+        max_age=SESSION_MAX_AGE_SECONDS,
+        httponly=True,
+        secure=_is_https_request(request),
+        samesite="lax",
+    )
+    return resp
+
+
+@app.get("/api/cloud/auth/token")
+async def yt_oauth_get_token(
+    request: Request,
+    x_app_pin: str | None = Header(default=None),
+    fn_yt_session: str | None = Cookie(default=None),
+) -> JSONResponse:
+    """Devuelve un access_token vigente (renovándolo automáticamente con refresh_token si expiró)."""
+    _check_pin(x_app_pin)
+    client_id, client_secret = _get_yt_oauth_config()
+    if not fn_yt_session or not client_id or not client_secret:
+        return JSONResponse({"connected": False})
+
+    try:
+        raw = _get_fernet().decrypt(fn_yt_session.encode("ascii"))
+        session = json.loads(raw.decode("utf-8"))
+    except (InvalidToken, Exception):
+        resp = JSONResponse({"connected": False})
+        resp.delete_cookie(SESSION_COOKIE_NAME)
+        return resp
+
+    now = int(time.time())
+    access_token = session.get("access_token", "")
+    refresh_token = session.get("refresh_token", "")
+    expires_at = int(session.get("expires_at", 0))
+
+    if access_token and expires_at - now > 90:
+        return JSONResponse(
+            {
+                "connected": True,
+                "access_token": access_token,
+                "expires_in": expires_at - now,
+            }
+        )
+
+    if not refresh_token:
+        resp = JSONResponse({"connected": False})
+        resp.delete_cookie(SESSION_COOKIE_NAME)
+        return resp
+
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        refresh_resp = await client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "refresh_token": refresh_token,
+                "grant_type": "refresh_token",
+            },
+        )
+        if refresh_resp.status_code >= 400:
+            resp = JSONResponse({"connected": False})
+            resp.delete_cookie(SESSION_COOKIE_NAME)
+            return resp
+        refreshed = refresh_resp.json()
+
+    new_access = refreshed.get("access_token", "")
+    new_expires_in = int(refreshed.get("expires_in", 3500))
+    session["access_token"] = new_access
+    session["expires_at"] = now + new_expires_in
+
+    encrypted = _get_fernet().encrypt(json.dumps(session).encode("utf-8")).decode("ascii")
+    resp = JSONResponse(
+        {
+            "connected": True,
+            "access_token": new_access,
+            "expires_in": new_expires_in,
+        }
+    )
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=encrypted,
+        max_age=SESSION_MAX_AGE_SECONDS,
+        httponly=True,
+        secure=_is_https_request(request),
+        samesite="lax",
+    )
+    return resp
+
+
+@app.post("/api/cloud/auth/logout")
+def yt_oauth_logout() -> JSONResponse:
+    resp = JSONResponse({"connected": False})
+    resp.delete_cookie(SESSION_COOKIE_NAME)
+    return resp
 
 
 @app.post("/api/cloud/gemini/init")

@@ -402,6 +402,7 @@
     <div class="header-actions">
       <span class="pill" id="pillGemini"><span class="dot"></span> Gemini</span>
       <button class="btn btn-header btn-sm" id="btnConnectYt">Conectar YouTube</button>
+      <button class="btn btn-secondary btn-sm hidden" id="btnLogoutYt">Salir</button>
       <button class="btn btn-primary btn-sm hidden" id="btnInstallPwa">Instalar App</button>
     </div>
   </header>
@@ -1083,6 +1084,33 @@
       }
     });
 
+    function markYouTubeConnected(token) {
+      ytAccessToken = token;
+      const btn = document.getElementById("btnConnectYt");
+      btn.textContent = "YouTube Conectado";
+      btn.classList.add("connected");
+      if (appConfig.persistent_auth_enabled) {
+        document.getElementById("btnLogoutYt").classList.remove("hidden");
+      }
+      if (!document.getElementById("tabStudio").classList.contains("hidden")) {
+        syncStudioTab();
+      }
+    }
+
+    async function restorePersistentYouTubeSession() {
+      if (!appConfig.persistent_auth_enabled) return false;
+      try {
+        const res = await fetch("/api/cloud/auth/token", { headers: getPinHeaders() });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (data.connected && data.access_token) {
+          markYouTubeConnected(data.access_token);
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+
     function initGoogleOAuth() {
       if (!appConfig.youtube_client_id || !window.google?.accounts?.oauth2) return;
       tokenClient = google.accounts.oauth2.initTokenClient({
@@ -1090,14 +1118,8 @@
         scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl",
         callback: (resp) => {
           if (resp.access_token) {
-            ytAccessToken = resp.access_token;
-            const btn = document.getElementById("btnConnectYt");
-            btn.textContent = "YouTube Conectado";
-            btn.classList.add("connected");
+            markYouTubeConnected(resp.access_token);
             showToast("Canal de YouTube conectado");
-            if (!document.getElementById("tabStudio").classList.contains("hidden")) {
-              syncStudioTab();
-            }
           }
         },
       });
@@ -1108,12 +1130,28 @@
         alert("Falta configurar YOUTUBE_WEB_CLIENT_ID en las variables de entorno de Vercel.");
         return;
       }
+      if (appConfig.persistent_auth_enabled) {
+        window.location.href = "/api/cloud/auth/login";
+        return;
+      }
       if (!tokenClient) initGoogleOAuth();
       if (!tokenClient) {
         alert("Aún está cargando Google Sign-In. Intenta de nuevo en 2 segundos.");
         return;
       }
       tokenClient.requestAccessToken({ prompt: ytAccessToken ? "" : "consent" });
+    });
+
+    document.getElementById("btnLogoutYt").addEventListener("click", async () => {
+      await fetch("/api/cloud/auth/logout", { method: "POST" });
+      ytAccessToken = null;
+      channelVideos = [];
+      const btn = document.getElementById("btnConnectYt");
+      btn.textContent = "Conectar YouTube";
+      btn.classList.remove("connected");
+      document.getElementById("btnLogoutYt").classList.add("hidden");
+      syncStudioTab();
+      showToast("Sesión de YouTube cerrada");
     });
 
     async function startYouTubeResumableSession(file, metadataBody) {
@@ -1276,11 +1314,12 @@
       }
     });
 
-    document.getElementById("btnSavePin").addEventListener("click", () => {
+    document.getElementById("btnSavePin").addEventListener("click", async () => {
       const val = document.getElementById("inputPin").value.trim();
       localStorage.setItem(PIN_KEY, val);
       document.getElementById("pinCard").classList.add("hidden");
       showToast("PIN guardado en este dispositivo");
+      await restorePersistentYouTubeSession();
     });
 
     // ============ MI CANAL (YOUTUBE STUDIO INTEGRADO) ============
@@ -1662,6 +1701,18 @@
       document.getElementById("inputStartDate").value = defaultStartDateBogota();
       renderQueue();
       renderHistory();
+
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get("yt_connected") === "1") {
+        window.history.replaceState({}, "", "/");
+        showToast("YouTube conectado (sesión guardada por 7 días)");
+      } else if (urlParams.get("yt_error")) {
+        const errCode = urlParams.get("yt_error");
+        window.history.replaceState({}, "", "/");
+        alert(`Error conectando YouTube: ${errCode}`);
+      }
+
+      await restorePersistentYouTubeSession();
       setTimeout(initGoogleOAuth, 800);
     }
 
