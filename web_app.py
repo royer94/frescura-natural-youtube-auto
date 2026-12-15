@@ -33,7 +33,7 @@ from scheduler import (
     parse_hour_minute,
     parse_start_date,
 )
-from youtube_uploader import QuotaExceededError, get_youtube_service, upload_short
+from youtube_uploader import QuotaExceededError, _post_first_comment, get_youtube_service, upload_short
 
 # Configurar SSL nativo del SO (Windows/Mac) antes de llamar APIs de Google.
 try:
@@ -475,6 +475,42 @@ def get_uploaded_videos() -> dict[str, Any]:
         except Exception:
             continue
     return {"items": records}
+
+
+@app.post("/api/videos/comment/{video_id}")
+def post_saved_first_comment(video_id: str) -> dict[str, Any]:
+    """Publica en YouTube el primer comentario guardado en el .json de videos_subidos/."""
+    target_json: Path | None = None
+    record: dict[str, Any] | None = None
+    for jf in DIR_UPLOADED.glob("*.json"):
+        try:
+            data = json.loads(jf.read_text(encoding="utf-8"))
+            if data.get("video_id") == video_id:
+                target_json = jf
+                record = data
+                break
+        except Exception:
+            continue
+
+    if not record or not target_json:
+        raise HTTPException(status_code=404, detail="No se encontró el .json de ese video.")
+
+    comment_text = (record.get("analysis") or {}).get("first_comment", "").strip()
+    if not comment_text:
+        raise HTTPException(status_code=400, detail="El .json no tiene un primer comentario guardado.")
+
+    youtube = get_youtube_service(
+        client_secret_path=BASE_DIR / "client_secret.json",
+        token_path=BASE_DIR / "token.json",
+    )
+    ok, err = _post_first_comment(youtube, video_id, comment_text)
+    if not ok:
+        raise HTTPException(status_code=400, detail=err or "No se pudo publicar el comentario.")
+
+    record["comment_posted"] = True
+    record["comment_error"] = None
+    target_json.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"video_id": video_id, "comment_posted": True}
 
 
 if __name__ == "__main__":

@@ -627,11 +627,14 @@
         </label>
       </div>
       <div id="ytSuggestedCommentBox" class="hidden" style="background:#F7F7F7; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:0.82rem;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-          <strong>Primer comentario sugerido por Gemini:</strong>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnCopyYtComment">Copiar</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong>Primer comentario (listo para publicar o copiar):</strong>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnPostYtComment">Publicar comentario</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyYtComment">Copiar</button>
+          </div>
         </div>
-        <div id="ytSuggestedCommentText" style="color:var(--muted);"></div>
+        <textarea id="ytSuggestedCommentText" style="min-height:68px; font-size:0.84rem;"></textarea>
       </div>
     </div>
     <div class="btn-row" style="justify-content:flex-end;">
@@ -875,9 +878,30 @@
           </div>
           <div class="video-actions">
             <a class="btn btn-primary btn-sm" href="${rec.studioUrl}" target="_blank">Abrir Studio</a>
+            ${rec.firstComment ? `<button class="btn btn-dark btn-sm btn-post-hist">Publicar 1er comentario</button>` : ""}
             ${rec.firstComment ? `<button class="btn btn-secondary btn-sm btn-copy">Copiar comentario</button>` : ""}
           </div>
         `;
+        const postBtn = div.querySelector(".btn-post-hist");
+        if (postBtn) {
+          postBtn.addEventListener("click", async () => {
+            if (!ytAccessToken) {
+              alert("Primero haz clic en 'Conectar YouTube' arriba a la derecha.");
+              return;
+            }
+            postBtn.disabled = true;
+            postBtn.textContent = "Publicando...";
+            try {
+              await postCommentToYouTube(rec.videoId, rec.firstComment);
+              showToast("Primer comentario publicado en YouTube");
+              postBtn.textContent = "Publicado";
+            } catch (err) {
+              alert(`No se pudo publicar el comentario: ${err.message}`);
+              postBtn.disabled = false;
+              postBtn.textContent = "Publicar 1er comentario";
+            }
+          });
+        }
         const copyBtn = div.querySelector(".btn-copy");
         if (copyBtn) {
           copyBtn.addEventListener("click", async () => {
@@ -1478,22 +1502,69 @@
       }
 
       const commentBox = document.getElementById("ytSuggestedCommentBox");
-      if (suggestedAnalysis && suggestedAnalysis.first_comment) {
-        commentBox.classList.remove("hidden");
-        document.getElementById("ytSuggestedCommentText").textContent = suggestedAnalysis.first_comment;
-      } else {
-        commentBox.classList.add("hidden");
-      }
+      const historyMatch = getHistory().find((h) => h.videoId === videoObj.id);
+      const commentValue = (suggestedAnalysis && suggestedAnalysis.first_comment)
+        || (historyMatch && historyMatch.firstComment)
+        || "";
+      commentBox.classList.remove("hidden");
+      document.getElementById("ytSuggestedCommentText").value = commentValue;
+      const postCommentBtn = document.getElementById("btnPostYtComment");
+      postCommentBtn.disabled = false;
+      postCommentBtn.textContent = "Publicar comentario";
 
       updateYtTitleCount();
       document.getElementById("ytEditModal").showModal();
     }
 
+    async function postCommentToYouTube(videoId, commentText) {
+      if (!ytAccessToken) throw new Error("Debes conectar tu canal de YouTube primero.");
+      if (!commentText.trim()) throw new Error("El comentario está vacío.");
+      const res = await fetch("https://www.googleapis.com/youtube/v3/commentThreads?part=snippet", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${ytAccessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          snippet: {
+            videoId,
+            topLevelComment: { snippet: { textOriginal: commentText.trim() } },
+          },
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 220)}`);
+      }
+      return await res.json();
+    }
+
+    document.getElementById("btnPostYtComment").addEventListener("click", async () => {
+      if (!editingYtVideo) return;
+      const btn = document.getElementById("btnPostYtComment");
+      const txt = document.getElementById("ytSuggestedCommentText").value.trim();
+      if (!txt) {
+        alert("Escribe o genera primero el comentario con 'Optimizar SEO'.");
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Publicando...";
+      try {
+        await postCommentToYouTube(editingYtVideo.id, txt);
+        showToast("Primer comentario publicado en YouTube");
+        btn.textContent = "Publicado";
+      } catch (err) {
+        alert(`No se pudo publicar el comentario: ${err.message}`);
+        btn.disabled = false;
+        btn.textContent = "Publicar comentario";
+      }
+    });
+
     document.getElementById("btnCopyYtComment").addEventListener("click", async () => {
-      const txt = document.getElementById("ytSuggestedCommentText").textContent;
+      const txt = document.getElementById("ytSuggestedCommentText").value.trim();
       if (txt) {
         await navigator.clipboard.writeText(txt);
-        showToast("Comentario sugerido copiado");
+        showToast("Comentario copiado");
       }
     });
 

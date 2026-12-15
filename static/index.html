@@ -543,9 +543,27 @@
           </div>
           <div class="video-actions">
             <a class="btn btn-primary btn-sm" href="${rec.studio_url}" target="_blank" style="text-decoration:none;">Abrir Studio</a>
+            ${comment && !rec.comment_posted ? `<button class="btn btn-primary btn-sm btn-post-comment">Publicar 1er comentario</button>` : ""}
             ${comment ? `<button class="btn btn-secondary btn-sm btn-copy">Copiar comentario</button>` : ""}
           </div>
         `;
+        const postBtn = div.querySelector(".btn-post-comment");
+        if (postBtn) {
+          postBtn.addEventListener("click", async () => {
+            postBtn.disabled = true;
+            postBtn.textContent = "Publicando...";
+            const r = await fetch(`/api/videos/comment/${encodeURIComponent(rec.video_id)}`, { method: "POST" });
+            if (r.ok) {
+              showToast("Primer comentario publicado en YouTube");
+              await loadUploaded();
+            } else {
+              const e = await r.json().catch(() => ({ detail: "Error publicando" }));
+              alert(`No se pudo publicar: ${e.detail}`);
+              postBtn.disabled = false;
+              postBtn.textContent = "Publicar 1er comentario";
+            }
+          });
+        }
         const copyBtn = div.querySelector(".btn-copy");
         if (copyBtn) {
           copyBtn.addEventListener("click", async () => {
