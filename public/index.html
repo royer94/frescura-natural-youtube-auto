@@ -299,7 +299,28 @@
       border-radius: 8px;
       padding: 8px 10px;
     }
-    .log-line { margin: 2px 0; }
+    .log-line { margin: 2px 0; overflow-wrap: anywhere; word-break: break-word; }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    #progressTitle {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #progressPct {
+      flex-shrink: 0;
+      white-space: nowrap;
+      color: var(--yt-red);
+      font-variant-numeric: tabular-nums;
+    }
     .log-success { color: var(--ok-fg); }
     .log-warning { color: var(--warn-fg); }
     .log-error { color: var(--err-fg); }
@@ -466,7 +487,7 @@
     </div>
 
     <div id="progressBox" class="progress-box">
-      <div style="display:flex; justify-content:space-between; font-weight:600; font-size:0.9rem;">
+      <div class="progress-header">
         <span id="progressTitle">Procesando...</span>
         <span id="progressPct">0%</span>
       </div>
