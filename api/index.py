@@ -294,6 +294,7 @@ def yt_oauth_logout() -> JSONResponse:
 
 @app.post("/api/cloud/gemini/init")
 async def gemini_init_upload(
+    request: Request,
     payload: GeminiInitRequest,
     x_app_pin: str | None = Header(default=None),
 ) -> dict[str, Any]:
@@ -301,8 +302,13 @@ async def gemini_init_upload(
     _check_pin(x_app_pin)
     api_key = _get_gemini_key()
 
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    origin = request.headers.get("origin") or f"{proto}://{host}"
+
     url = f"{GEMINI_BASE}/upload/v1beta/files?key={api_key}"
     headers = {
+        "Origin": origin,
         "X-Goog-Upload-Protocol": "resumable",
         "X-Goog-Upload-Command": "start",
         "X-Goog-Upload-Header-Content-Length": str(payload.size_bytes),
