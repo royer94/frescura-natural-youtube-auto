@@ -4,15 +4,26 @@
   "description": "PWA en la nube para análisis SEO con Gemini y programación de YouTube Shorts de Frescura Natural Cosméticos.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f9f9f9",
+  "background_color": "#0f0f0f",
   "theme_color": "#0f0f0f",
   "lang": "es-CO",
   "icons": [
     {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "/icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/svg+xml"
     }
   ]
 }
