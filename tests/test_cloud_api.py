@@ -33,3 +33,9 @@ def test_cloud_pin_protection(monkeypatch) -> None:
         json={"filename": "demo.mp4", "mime_type": "video/mp4", "size_bytes": 1024},
     )
     assert res.status_code == 401
+
+    res2 = client.post(
+        "/api/cloud/gemini/optimize-existing",
+        json={"video_id": "abc123", "current_title": "Test"},
+    )
+    assert res2.status_code == 401

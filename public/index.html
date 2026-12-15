@@ -332,6 +332,33 @@
     .badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
     .badge.neutral { background: #F2F2F2; color: #444444; }
     .video-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .yt-thumb {
+      width: 112px;
+      height: 64px;
+      border-radius: 9px;
+      object-fit: cover;
+      background: #181818;
+      flex-shrink: 0;
+    }
+    .channel-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      background: linear-gradient(135deg, #161616, #242424);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .channel-left { display: flex; align-items: center; gap: 14px; }
+    .channel-avatar { width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--yt-red); object-fit: cover; }
+    .channel-stats { display: flex; gap: 18px; flex-wrap: wrap; }
+    .ch-stat { text-align: center; }
+    .ch-stat strong { display: block; font-size: 1.15rem; color: #fff; }
+    .ch-stat span { font-size: 0.74rem; color: #bbb; text-transform: uppercase; }
+    .filter-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 
     dialog {
       border: none;
@@ -417,7 +444,8 @@
 
     <div class="tabs">
       <button class="tab-btn active" data-tab="queue">Cola de Shorts</button>
-      <button class="tab-btn" data-tab="history">Historial subidos</button>
+      <button class="tab-btn" data-tab="studio">Mi Canal (Studio)</button>
+      <button class="tab-btn" data-tab="history">Historial local</button>
     </div>
 
     <div id="progressBox" class="progress-box">
@@ -489,6 +517,33 @@
       </div>
     </section>
 
+    <!-- TAB: STUDIO (MI CANAL) -->
+    <section id="tabStudio" class="hidden">
+      <div id="studioConnectPrompt" class="card">
+        <div class="card-head">
+          <h2>Conecta tu canal de YouTube</h2>
+        </div>
+        <p style="color:var(--muted); margin:0 0 14px; font-size:0.9rem;">
+          Inicia sesión con tu canal de Frescura Natural para ver tus métricas reales, gestionar tus videos publicados y pasar por el optimizador SEO de Gemini los que no tienen descripción ni tags.
+        </p>
+        <button class="btn btn-primary" id="btnStudioConnect">Conectar YouTube</button>
+      </div>
+
+      <div id="studioContent" class="hidden">
+        <div id="channelBanner" class="channel-banner"></div>
+        <div class="card">
+          <div class="filter-bar">
+            <div class="btn-row">
+              <button class="btn btn-dark btn-sm" id="btnFilterAll">Todos los videos</button>
+              <button class="btn btn-secondary btn-sm" id="btnFilterNoSeo">Solo sin SEO (sin descripción / tags)</button>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btnReloadChannel">Actualizar canal</button>
+          </div>
+          <div id="channelVideoList" class="video-list"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- TAB: HISTORY -->
     <section id="tabHistory" class="hidden">
       <div class="card">
@@ -538,6 +593,53 @@
     </div>
   </dialog>
 
+  <dialog id="ytEditModal">
+    <h2 style="margin:0; color:var(--text);">Editar video en YouTube</h2>
+    <p id="ytEditMeta" style="margin:4px 0 0; font-size:0.84rem; color:var(--muted);"></p>
+    <div class="modal-grid">
+      <label class="field">
+        <span class="field-row">
+          <span>Título SEO (máx. 60 caracteres recomendado)</span>
+          <span class="char-count" id="ytTitleCount">0 / 100</span>
+        </span>
+        <input type="text" id="ytEditTitle" maxlength="100" />
+      </label>
+      <label class="field">
+        Descripción
+        <textarea id="ytEditDescription" style="min-height:120px;"></textarea>
+      </label>
+      <label class="field">
+        Tags (separados por coma, sin #)
+        <input type="text" id="ytEditTags" />
+      </label>
+      <div class="controls-row" style="margin-bottom:0;">
+        <label class="field">
+          Visibilidad
+          <select id="ytEditPrivacy">
+            <option value="public">Público</option>
+            <option value="unlisted">Oculto (Unlisted)</option>
+            <option value="private">Privado / Programado</option>
+          </select>
+        </label>
+        <label class="field">
+          Programar fecha (Bogotá, opcional)
+          <input type="datetime-local" id="ytEditPublishAt" />
+        </label>
+      </div>
+      <div id="ytSuggestedCommentBox" class="hidden" style="background:#F7F7F7; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:0.82rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <strong>Primer comentario sugerido por Gemini:</strong>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCopyYtComment">Copiar</button>
+        </div>
+        <div id="ytSuggestedCommentText" style="color:var(--muted);"></div>
+      </div>
+    </div>
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button class="btn btn-secondary" id="btnCancelYtEdit">Cancelar</button>
+      <button class="btn btn-primary" id="btnSaveYtEdit">Guardar en YouTube</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -551,6 +653,9 @@
     let queueItems = [];
     let editingId = null;
     let deferredPrompt = null;
+    let channelVideos = [];
+    let studioFilterNoSeo = false;
+    let editingYtVideo = null;
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -607,8 +712,10 @@
         btn.classList.add("active");
         const tab = btn.dataset.tab;
         document.getElementById("tabQueue").classList.toggle("hidden", tab !== "queue");
+        document.getElementById("tabStudio").classList.toggle("hidden", tab !== "studio");
         document.getElementById("tabHistory").classList.toggle("hidden", tab !== "history");
         if (tab === "history") renderHistory();
+        if (tab === "studio") syncStudioTab();
       });
     });
 
@@ -964,6 +1071,9 @@
             btn.textContent = "YouTube Conectado";
             btn.classList.add("connected");
             showToast("Canal de YouTube conectado");
+            if (!document.getElementById("tabStudio").classList.contains("hidden")) {
+              syncStudioTab();
+            }
           }
         },
       });
@@ -1147,6 +1257,311 @@
       localStorage.setItem(PIN_KEY, val);
       document.getElementById("pinCard").classList.add("hidden");
       showToast("PIN guardado en este dispositivo");
+    });
+
+    // ============ MI CANAL (YOUTUBE STUDIO INTEGRADO) ============
+    document.getElementById("btnStudioConnect").addEventListener("click", () => {
+      document.getElementById("btnConnectYt").click();
+    });
+    document.getElementById("btnReloadChannel").addEventListener("click", () => loadChannelStudio());
+    document.getElementById("btnFilterAll").addEventListener("click", () => {
+      studioFilterNoSeo = false;
+      document.getElementById("btnFilterAll").className = "btn btn-dark btn-sm";
+      document.getElementById("btnFilterNoSeo").className = "btn btn-secondary btn-sm";
+      renderChannelVideos();
+    });
+    document.getElementById("btnFilterNoSeo").addEventListener("click", () => {
+      studioFilterNoSeo = true;
+      document.getElementById("btnFilterAll").className = "btn btn-secondary btn-sm";
+      document.getElementById("btnFilterNoSeo").className = "btn btn-dark btn-sm";
+      renderChannelVideos();
+    });
+
+    function syncStudioTab() {
+      const connected = Boolean(ytAccessToken);
+      document.getElementById("studioConnectPrompt").classList.toggle("hidden", connected);
+      document.getElementById("studioContent").classList.toggle("hidden", !connected);
+      if (connected && !channelVideos.length) {
+        loadChannelStudio();
+      }
+    }
+
+    function isMissingSeo(v) {
+      const desc = (v.snippet?.description || "").trim();
+      const tags = v.snippet?.tags || [];
+      return desc.length < 30 || tags.length < 3;
+    }
+
+    async function loadChannelStudio() {
+      if (!ytAccessToken) return;
+      const listEl = document.getElementById("channelVideoList");
+      listEl.innerHTML = `<p style="color:var(--muted);">Cargando tu canal y videos desde YouTube...</p>`;
+
+      try {
+        const chRes = await fetch(
+          "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&mine=true",
+          { headers: { Authorization: `Bearer ${ytAccessToken}` } }
+        );
+        if (!chRes.ok) throw new Error(`Error cargando canal (HTTP ${chRes.status})`);
+        const chData = await chRes.json();
+        const ch = (chData.items || [])[0];
+        if (!ch) throw new Error("No se encontró un canal de YouTube en esta cuenta.");
+
+        const avatar = ch.snippet?.thumbnails?.default?.url || "/icon.svg";
+        const subs = Number(ch.statistics?.subscriberCount || 0).toLocaleString("es-CO");
+        const views = Number(ch.statistics?.viewCount || 0).toLocaleString("es-CO");
+        const vids = Number(ch.statistics?.videoCount || 0).toLocaleString("es-CO");
+
+        document.getElementById("channelBanner").innerHTML = `
+          <div class="channel-left">
+            <img class="channel-avatar" src="${avatar}" alt="${ch.snippet?.title || "Canal"}" />
+            <div>
+              <div style="font-weight:700; font-size:1.05rem;">${ch.snippet?.title || "Mi Canal"}</div>
+              <div style="font-size:0.8rem; color:#bbb;">${ch.snippet?.customUrl || ch.id}</div>
+            </div>
+          </div>
+          <div class="channel-stats">
+            <div class="ch-stat"><strong>${subs}</strong><span>Suscriptores</span></div>
+            <div class="ch-stat"><strong>${views}</strong><span>Vistas</span></div>
+            <div class="ch-stat"><strong>${vids}</strong><span>Videos</span></div>
+          </div>
+        `;
+
+        const uploadsId = ch.contentDetails?.relatedPlaylists?.uploads;
+        if (!uploadsId) {
+          channelVideos = [];
+          renderChannelVideos();
+          return;
+        }
+
+        const plRes = await fetch(
+          `https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&playlistId=${encodeURIComponent(uploadsId)}&maxResults=30`,
+          { headers: { Authorization: `Bearer ${ytAccessToken}` } }
+        );
+        const plData = await plRes.json();
+        const ids = (plData.items || []).map((x) => x.contentDetails?.videoId).filter(Boolean);
+
+        if (!ids.length) {
+          channelVideos = [];
+          renderChannelVideos();
+          return;
+        }
+
+        const vRes = await fetch(
+          `https://www.googleapis.com/youtube/v3/videos?part=snippet,status,statistics&id=${encodeURIComponent(ids.join(","))}`,
+          { headers: { Authorization: `Bearer ${ytAccessToken}` } }
+        );
+        const vData = await vRes.json();
+        channelVideos = vData.items || [];
+        renderChannelVideos();
+      } catch (err) {
+        listEl.innerHTML = `<p style="color:var(--err-fg);">Error cargando canal: ${err.message}</p>`;
+      }
+    }
+
+    function formatBogotaFromIso(isoStr) {
+      if (!isoStr) return "";
+      const d = new Date(isoStr);
+      const datePart = d.toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+      const timePart = d.toLocaleTimeString("en-GB", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: false });
+      return `${datePart} ${timePart}`;
+    }
+
+    function renderChannelVideos() {
+      const listEl = document.getElementById("channelVideoList");
+      listEl.innerHTML = "";
+      const filtered = studioFilterNoSeo ? channelVideos.filter(isMissingSeo) : channelVideos;
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<p style="color:var(--muted); margin:4px 0;">${
+          studioFilterNoSeo
+            ? "¡Genial! Todos tus videos recientes ya tienen descripción y tags."
+            : "No se encontraron videos en tu canal."
+        }</p>`;
+        return;
+      }
+
+      filtered.forEach((v) => {
+        const sn = v.snippet || {};
+        const st = v.status || {};
+        const stats = v.statistics || {};
+        const thumb = sn.thumbnails?.medium?.url || sn.thumbnails?.default?.url || "";
+        const missingSeo = isMissingSeo(v);
+        const isScheduled = st.privacyStatus === "private" && Boolean(st.publishAt);
+        const statusLabel = isScheduled
+          ? `Programado: ${formatBogotaFromIso(st.publishAt)}`
+          : (st.privacyStatus || "private");
+
+        const div = document.createElement("div");
+        div.className = "video-item";
+        div.innerHTML = `
+          ${thumb ? `<img class="yt-thumb" src="${thumb}" alt="" />` : ""}
+          <div class="video-meta">
+            <div class="video-file">ID: ${v.id} · ${Number(stats.viewCount || 0).toLocaleString("es-CO")} vistas · ${Number(stats.likeCount || 0)} likes · ${Number(stats.commentCount || 0)} comentarios</div>
+            <div class="video-title">${sn.title || "(Sin título)"}</div>
+            <div class="badges">
+              <span class="badge ${st.privacyStatus === "public" ? "prod" : "neutral"}">${statusLabel}</span>
+              ${missingSeo ? `<span class="badge warn">Sin SEO completo (falta descripción o tags)</span>` : `<span class="badge edu">SEO OK (${(sn.tags || []).length} tags)</span>`}
+            </div>
+          </div>
+          <div class="video-actions">
+            <button class="btn btn-dark btn-sm btn-seo-yt">Optimizar SEO</button>
+            <button class="btn btn-secondary btn-sm btn-edit-yt">Editar</button>
+            <a class="btn btn-primary btn-sm" href="https://studio.youtube.com/video/${v.id}/edit" target="_blank">Studio</a>
+          </div>
+        `;
+
+        div.querySelector(".btn-edit-yt").addEventListener("click", () => openYtEditModal(v, null));
+        div.querySelector(".btn-seo-yt").addEventListener("click", async (ev) => {
+          const btn = ev.currentTarget;
+          btn.disabled = true;
+          btn.textContent = "Analizando...";
+          try {
+            const res = await fetch("/api/cloud/gemini/optimize-existing", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ...getPinHeaders() },
+              body: JSON.stringify({
+                video_id: v.id,
+                current_title: sn.title || "",
+                current_description: sn.description || "",
+                current_tags: sn.tags || [],
+                privacy_status: st.privacyStatus || "private",
+                thumbnail_url: thumb,
+              }),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({ detail: res.statusText }));
+              throw new Error(err.detail || "Error optimizando con Gemini");
+            }
+            const { analysis, source } = await res.json();
+            showToast(
+              source === "youtube_video"
+                ? "SEO generado viendo el video completo"
+                : "SEO generado con miniatura y metadatos"
+            );
+            openYtEditModal(v, analysis);
+          } catch (err) {
+            alert(`Error generando SEO: ${err.message}`);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Optimizar SEO";
+          }
+        });
+
+        listEl.appendChild(div);
+      });
+    }
+
+    function updateYtTitleCount() {
+      const len = document.getElementById("ytEditTitle").value.length;
+      document.getElementById("ytTitleCount").textContent = `${len} / 100`;
+    }
+    document.getElementById("ytEditTitle").addEventListener("input", updateYtTitleCount);
+
+    function openYtEditModal(videoObj, suggestedAnalysis) {
+      editingYtVideo = videoObj;
+      const sn = videoObj.snippet || {};
+      const st = videoObj.status || {};
+      document.getElementById("ytEditMeta").textContent = `Video ID: ${videoObj.id}${suggestedAnalysis ? " · Propuesta SEO de Gemini lista para revisar" : ""}`;
+      document.getElementById("ytEditTitle").value = suggestedAnalysis ? suggestedAnalysis.title : (sn.title || "");
+      document.getElementById("ytEditDescription").value = suggestedAnalysis ? suggestedAnalysis.description : (sn.description || "");
+      document.getElementById("ytEditTags").value = suggestedAnalysis
+        ? (suggestedAnalysis.tags || []).join(", ")
+        : (sn.tags || []).join(", ");
+      document.getElementById("ytEditPrivacy").value = st.privacyStatus || "private";
+
+      if (st.publishAt) {
+        const formatted = formatBogotaFromIso(st.publishAt).replace(" ", "T");
+        document.getElementById("ytEditPublishAt").value = formatted;
+      } else {
+        document.getElementById("ytEditPublishAt").value = "";
+      }
+
+      const commentBox = document.getElementById("ytSuggestedCommentBox");
+      if (suggestedAnalysis && suggestedAnalysis.first_comment) {
+        commentBox.classList.remove("hidden");
+        document.getElementById("ytSuggestedCommentText").textContent = suggestedAnalysis.first_comment;
+      } else {
+        commentBox.classList.add("hidden");
+      }
+
+      updateYtTitleCount();
+      document.getElementById("ytEditModal").showModal();
+    }
+
+    document.getElementById("btnCopyYtComment").addEventListener("click", async () => {
+      const txt = document.getElementById("ytSuggestedCommentText").textContent;
+      if (txt) {
+        await navigator.clipboard.writeText(txt);
+        showToast("Comentario sugerido copiado");
+      }
+    });
+
+    document.getElementById("btnCancelYtEdit").addEventListener("click", () => {
+      document.getElementById("ytEditModal").close();
+    });
+
+    document.getElementById("btnSaveYtEdit").addEventListener("click", async () => {
+      if (!editingYtVideo || !ytAccessToken) return;
+      const btn = document.getElementById("btnSaveYtEdit");
+      btn.disabled = true;
+      btn.textContent = "Guardando...";
+
+      try {
+        const sn = editingYtVideo.snippet || {};
+        const title = document.getElementById("ytEditTitle").value.trim();
+        const description = document.getElementById("ytEditDescription").value.trim();
+        const tags = document.getElementById("ytEditTags").value
+          .split(",")
+          .map((s) => s.trim().replace(/^#/, ""))
+          .filter(Boolean)
+          .slice(0, 15);
+        const privacy = document.getElementById("ytEditPrivacy").value;
+        const pubLocal = document.getElementById("ytEditPublishAt").value;
+
+        const statusPayload = {
+          privacyStatus: privacy,
+          selfDeclaredMadeForKids: Boolean(editingYtVideo.status?.selfDeclaredMadeForKids),
+        };
+        if (privacy === "private" && pubLocal) {
+          const dt = new Date(`${pubLocal}:00-05:00`);
+          statusPayload.publishAt = dt.toISOString().replace(/\.\d{3}Z$/, "Z");
+        }
+
+        const updateBody = {
+          id: editingYtVideo.id,
+          snippet: {
+            title,
+            description,
+            tags,
+            categoryId: sn.categoryId || "26",
+            defaultLanguage: sn.defaultLanguage || "es-419",
+          },
+          status: statusPayload,
+        };
+
+        const res = await fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet,status", {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${ytAccessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(updateBody),
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errText.slice(0, 260)}`);
+        }
+
+        document.getElementById("ytEditModal").close();
+        showToast("Video actualizado directamente en YouTube");
+        await loadChannelStudio();
+      } catch (err) {
+        alert(`Error guardando en YouTube: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Guardar en YouTube";
+      }
     });
 
     ["inputStartDate", "inputTime", "inputInterval"].forEach((id) => {

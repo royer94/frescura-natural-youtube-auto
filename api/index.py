@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import os
 import sys
 from pathlib import Path
@@ -34,6 +35,15 @@ class GeminiAnalyzeRequest(BaseModel):
     file_name: str
     file_uri: str
     mime_type: str = "video/mp4"
+
+
+class GeminiOptimizeExistingRequest(BaseModel):
+    video_id: str
+    current_title: str = ""
+    current_description: str = ""
+    current_tags: list[str] = []
+    privacy_status: str = "private"
+    thumbnail_url: str = ""
 
 
 def _check_pin(x_app_pin: str | None) -> None:
@@ -241,3 +251,104 @@ async def gemini_analyze_file(
                     await client.delete(f"{GEMINI_BASE}/v1beta/{clean_name}?key={api_key}")
                 except Exception:
                     pass
+
+
+@app.post("/api/cloud/gemini/optimize-existing")
+async def gemini_optimize_existing_video(
+    payload: GeminiOptimizeExistingRequest,
+    x_app_pin: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Genera ficha SEO con Gemini para un video que ya existe en el canal de YouTube.
+
+    - Si el video es público, intenta analizar el video completo directamente por URL de YouTube.
+    - Si es privado/oculto o Gemini no puede leer la URL, usa la miniatura + metadatos actuales.
+    """
+    _check_pin(x_app_pin)
+    api_key = _get_gemini_key()
+    model = _get_gemini_model()
+
+    extra_context = (
+        "\n\nCONTEXTO DEL VIDEO EXISTENTE EN EL CANAL:\n"
+        f"- Título actual: {payload.current_title or '(vacío)'}\n"
+        f"- Descripción actual: {payload.current_description or '(vacía)'}\n"
+        f"- Tags actuales: {', '.join(payload.current_tags) if payload.current_tags else '(vacíos)'}\n"
+        "Genera una ficha SEO mejorada y completa para YouTube Shorts en Colombia."
+    )
+    prompt_text = build_analysis_prompt() + extra_context
+    gen_url = f"{GEMINI_BASE}/v1beta/models/{model}:generateContent?key={api_key}"
+    gen_config = {
+        "responseMimeType": "application/json",
+        "responseJsonSchema": ShortAnalysis.model_json_schema(),
+    }
+
+    async with httpx.AsyncClient(timeout=55.0) as client:
+        # 1) Si es público, intentar análisis directo del video de YouTube
+        if payload.privacy_status.lower() == "public" and payload.video_id:
+            yt_url = f"https://www.youtube.com/watch?v={payload.video_id}"
+            body_video = {
+                "contents": [
+                    {
+                        "parts": [
+                            {"file_data": {"file_uri": yt_url}},
+                            {"text": prompt_text},
+                        ]
+                    }
+                ],
+                "generationConfig": gen_config,
+            }
+            resp = await client.post(gen_url, json=body_video)
+            if resp.status_code < 400:
+                data = resp.json()
+                candidates = data.get("candidates") or []
+                if candidates:
+                    parts = candidates[0].get("content", {}).get("parts") or []
+                    raw_text = "".join(p.get("text", "") for p in parts).strip()
+                    if raw_text:
+                        analysis = _normalize_analysis(ShortAnalysis.model_validate_json(raw_text))
+                        return {"analysis": analysis.model_dump(), "source": "youtube_video"}
+
+        # 2) Fallback: miniatura + metadatos actuales (videos privados/programados/ocultos)
+        parts_fallback: list[dict[str, Any]] = []
+        thumb_url = payload.thumbnail_url or (
+            f"https://i.ytimg.com/vi/{payload.video_id}/hqdefault.jpg" if payload.video_id else ""
+        )
+        if thumb_url:
+            try:
+                t_resp = await client.get(thumb_url, timeout=12.0)
+                if t_resp.status_code == 200 and t_resp.content:
+                    mime = t_resp.headers.get("content-type", "image/jpeg").split(";")[0]
+                    parts_fallback.append(
+                        {
+                            "inline_data": {
+                                "mime_type": mime,
+                                "data": base64.b64encode(t_resp.content).decode("ascii"),
+                            }
+                        }
+                    )
+            except Exception:
+                pass
+
+        parts_fallback.append({"text": prompt_text})
+        resp = await client.post(
+            gen_url,
+            json={
+                "contents": [{"parts": parts_fallback}],
+                "generationConfig": gen_config,
+            },
+        )
+        if resp.status_code >= 400:
+            raise HTTPException(
+                status_code=resp.status_code,
+                detail=f"Gemini optimize error: {resp.text[:400]}",
+            )
+        data = resp.json()
+        candidates = data.get("candidates") or []
+        if not candidates:
+            raise HTTPException(status_code=502, detail="Gemini no devolvió candidatos.")
+        parts = candidates[0].get("content", {}).get("parts") or []
+        raw_text = "".join(p.get("text", "") for p in parts).strip()
+        if not raw_text:
+            raise HTTPException(status_code=502, detail="Gemini devolvió texto vacío.")
+
+        analysis = _normalize_analysis(ShortAnalysis.model_validate_json(raw_text))
+        return {"analysis": analysis.model_dump(), "source": "thumbnail_and_metadata"}
