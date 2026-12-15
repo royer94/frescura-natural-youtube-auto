@@ -1,4 +1,4 @@
-const CACHE_NAME = "frescura-cloud-pwa-v1";
+const CACHE_NAME = "frescura-cloud-pwa-v2";
 const ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {

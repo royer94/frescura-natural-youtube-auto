@@ -1,11 +1,11 @@
 {
-  "name": "Frescura Natural Shorts Studio",
-  "short_name": "Frescura Shorts",
+  "name": "Frescura Natural — YouTube Shorts Studio",
+  "short_name": "Frescura YT",
   "description": "Análisis SEO con Gemini y programación de YouTube Shorts para Frescura Natural Cosméticos.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f8f5",
-  "theme_color": "#235c36",
+  "background_color": "#f9f9f9",
+  "theme_color": "#0f0f0f",
   "lang": "es-CO",
   "icons": [
     {
