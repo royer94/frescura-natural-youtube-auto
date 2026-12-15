@@ -405,11 +405,14 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
     }
-    .comment-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .comment-author { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.88rem; }
-    .comment-author img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
-    .comment-body { font-size: 0.9rem; color: var(--text); white-space: pre-wrap; }
+    .comment-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; min-width: 0; }
+    .comment-author { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.88rem; min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; }
+    .comment-author img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+    .comment-body { font-size: 0.9rem; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
     .comment-replies {
       border-left: 3px solid var(--border);
       padding-left: 10px;
@@ -419,9 +422,12 @@
       gap: 6px;
       font-size: 0.82rem;
       color: var(--muted);
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
-    .reply-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
-    .reply-row input { flex: 1; min-width: 200px; }
+    .reply-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; min-width: 0; }
+    .reply-row input { flex: 1 1 180px; min-width: 0; width: 100%; }
 
     dialog {
       border: none;
