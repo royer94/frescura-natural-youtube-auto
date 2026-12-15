@@ -983,11 +983,37 @@
       renderQueue();
     }
 
+    function uploadFileDirectToGemini(uploadUrl, file, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", uploadUrl, true);
+        xhr.setRequestHeader("X-Goog-Upload-Offset", "0");
+        xhr.setRequestHeader("X-Goog-Upload-Command", "upload, finalize");
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) onProgress((e.loaded / e.total) * 100);
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              const data = JSON.parse(xhr.responseText);
+              resolve(data.file || data);
+            } catch {
+              reject(new Error("Respuesta inválida de Gemini tras subir el video"));
+            }
+          } else {
+            reject(new Error(`Gemini upload HTTP ${xhr.status}: ${xhr.responseText.slice(0, 260)}`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Error de red subiendo directo a Gemini"));
+        xhr.send(file);
+      });
+    }
+
     async function analyzeOneWithGemini(item) {
       const file = item.file;
       const mimeType = file.type || "video/mp4";
 
-      addLog(`Iniciando subida a Gemini: ${file.name}`);
+      addLog(`Iniciando subida directa a Gemini: ${file.name}`);
       const initRes = await fetch("/api/cloud/gemini/init", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...getPinHeaders() },
@@ -999,32 +1025,10 @@
       }
       const { upload_url } = await initRes.json();
 
-      let offset = 0;
-      let fileInfo = null;
-      while (offset < file.size) {
-        const end = Math.min(offset + CHUNK_SIZE, file.size);
-        const slice = file.slice(offset, end);
-        const isFinal = end >= file.size;
-
-        const chunkRes = await fetch("/api/cloud/gemini/chunk", {
-          method: "POST",
-          headers: {
-            "X-Upload-Url": upload_url,
-            "X-Upload-Offset": String(offset),
-            "X-Upload-Final": isFinal ? "true" : "false",
-            ...getPinHeaders(),
-          },
-          body: slice,
-        });
-        if (!chunkRes.ok) {
-          const err = await chunkRes.json().catch(() => ({ detail: chunkRes.statusText }));
-          throw new Error(err.detail || "Error subiendo fragmento a Gemini");
-        }
-        const chunkData = await chunkRes.json();
-        offset = end;
-        setProgress(`Subiendo a Gemini: ${file.name}`, (offset / file.size) * 60);
-        if (isFinal) fileInfo = chunkData.file;
-      }
+      // Subida directa del celular/navegador a Gemini (sin pasar por el límite de 4.5 MB de Vercel)
+      let fileInfo = await uploadFileDirectToGemini(upload_url, file, (pct) => {
+        setProgress(`Subiendo a Gemini: ${file.name}`, pct * 0.6);
+      });
 
       setProgress(`Procesando video en Gemini: ${file.name}`, 70);
       let state = (fileInfo.state || "").toUpperCase();
