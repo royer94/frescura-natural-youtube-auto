@@ -1784,25 +1784,51 @@
     let previewHandle = null;
     let previewAudioEl = null;
 
+    const STUDIO_MP3_TRACKS = [
+      { id: "mp3:/audios/Morning_on_the_Porch.mp3", name: "Morning on the Porch" },
+      { id: "mp3:/audios/Velvet_Coastline.mp3", name: "Velvet Coastline" },
+      { id: "mp3:/audios/The_Velvet_Hour.mp3", name: "The Velvet Hour" },
+      { id: "mp3:/audios/Shadows_on_the_Balcony.mp3", name: "Shadows on the Balcony" },
+      { id: "mp3:/audios/After_the_Last_Train.mp3", name: "After the Last Train" },
+    ];
+
     function populateAudioTracks() {
       const sel = document.getElementById("carouselAudioTrack");
       if (!sel || sel.options.length > 0) return;
+
+      const mp3Group = document.createElement("optgroup");
+      mp3Group.label = "Música de estudio (MP3)";
+      STUDIO_MP3_TRACKS.forEach((t) => {
+        const opt = document.createElement("option");
+        opt.value = t.id;
+        opt.textContent = t.name;
+        mp3Group.appendChild(opt);
+      });
+      sel.appendChild(mp3Group);
+
+      const synthGroup = document.createElement("optgroup");
+      synthGroup.label = "Pistas ambientales integradas";
       const tracks = window.FrescuraAudioLibrary?.TRACKS || [];
       tracks.forEach((t) => {
         const opt = document.createElement("option");
         opt.value = t.id;
         opt.textContent = t.name;
-        sel.appendChild(opt);
+        synthGroup.appendChild(opt);
       });
+      sel.appendChild(synthGroup);
+
+      const otherGroup = document.createElement("optgroup");
+      otherGroup.label = "Otras opciones";
       const customOpt = document.createElement("option");
       customOpt.value = "custom";
       customOpt.textContent = "+ Subir mi propio audio (.mp3 / .m4a)";
-      sel.appendChild(customOpt);
+      otherGroup.appendChild(customOpt);
 
       const noneOpt = document.createElement("option");
       noneOpt.value = "none";
       noneOpt.textContent = "Sin audio (silencio)";
-      sel.appendChild(noneOpt);
+      otherGroup.appendChild(noneOpt);
+      sel.appendChild(otherGroup);
     }
 
     function stopAudioPreview() {
@@ -1817,7 +1843,9 @@
       if (previewAudioEl) {
         try {
           previewAudioEl.pause();
-          URL.revokeObjectURL(previewAudioEl.src);
+          if (previewAudioEl.dataset.isObjectUrl === "1") {
+            URL.revokeObjectURL(previewAudioEl.src);
+          }
         } catch {}
         previewAudioEl = null;
       }
@@ -1847,6 +1875,15 @@
         showToast("Seleccionaste 'Sin audio'");
         return;
       }
+      if (trackId.startsWith("mp3:")) {
+        const mp3Url = trackId.slice(4);
+        previewAudioEl = new Audio(mp3Url);
+        previewAudioEl.volume = vol;
+        previewAudioEl.loop = true;
+        await previewAudioEl.play();
+        btn.textContent = "■ Detener";
+        return;
+      }
       if (trackId === "custom") {
         const f = document.getElementById("carouselCustomAudio").files[0];
         if (!f) {
@@ -1854,6 +1891,7 @@
           return;
         }
         previewAudioEl = new Audio(URL.createObjectURL(f));
+        previewAudioEl.dataset.isObjectUrl = "1";
         previewAudioEl.volume = vol;
         previewAudioEl.loop = true;
         await previewAudioEl.play();
@@ -1989,6 +2027,7 @@
       let audioCtx = null;
       let synthHandle = null;
       let customSrc = null;
+      let fileGainNode = null;
       const wantsAudio = audioOpts && audioOpts.trackId && audioOpts.trackId !== "none";
 
       if (wantsAudio) {
@@ -1997,17 +2036,32 @@
         if (audioCtx.state === "suspended") await audioCtx.resume();
         const dest = audioCtx.createMediaStreamDestination();
 
-        if (audioOpts.trackId === "custom" && audioOpts.customFile) {
+        if (audioOpts.trackId.startsWith("mp3:")) {
+          const mp3Url = audioOpts.trackId.slice(4);
+          onStatus("Descargando y decodificando pista MP3...");
+          const resp = await fetch(mp3Url);
+          if (!resp.ok) throw new Error(`No se pudo cargar la pista ${mp3Url}`);
+          const arrBuf = await resp.arrayBuffer();
+          const audioBuf = await audioCtx.decodeAudioData(arrBuf);
+          customSrc = audioCtx.createBufferSource();
+          customSrc.buffer = audioBuf;
+          customSrc.loop = true;
+          fileGainNode = audioCtx.createGain();
+          fileGainNode.gain.setValueAtTime(audioOpts.volume, audioCtx.currentTime);
+          customSrc.connect(fileGainNode);
+          fileGainNode.connect(dest);
+          customSrc.start(audioCtx.currentTime);
+        } else if (audioOpts.trackId === "custom" && audioOpts.customFile) {
           onStatus("Decodificando archivo de audio...");
           const arrBuf = await audioOpts.customFile.arrayBuffer();
           const audioBuf = await audioCtx.decodeAudioData(arrBuf);
           customSrc = audioCtx.createBufferSource();
           customSrc.buffer = audioBuf;
           customSrc.loop = true;
-          const gainNode = audioCtx.createGain();
-          gainNode.gain.setValueAtTime(audioOpts.volume, audioCtx.currentTime);
-          customSrc.connect(gainNode);
-          gainNode.connect(dest);
+          fileGainNode = audioCtx.createGain();
+          fileGainNode.gain.setValueAtTime(audioOpts.volume, audioCtx.currentTime);
+          customSrc.connect(fileGainNode);
+          fileGainNode.connect(dest);
           customSrc.start(audioCtx.currentTime);
         } else {
           synthHandle = window.FrescuraAudioLibrary.startTrackEngine(
@@ -2076,8 +2130,17 @@
               drawSlide(img, p, 1);
             }
 
-            if (idx === images.length - 1 && synthHandle && slideMs - elapsed <= 800) {
-              synthHandle.fadeOut(0.75);
+            if (idx === images.length - 1 && slideMs - elapsed <= 800) {
+              if (synthHandle) synthHandle.fadeOut(0.75);
+              if (fileGainNode && audioCtx) {
+                try {
+                  const now = audioCtx.currentTime;
+                  fileGainNode.gain.cancelScheduledValues(now);
+                  fileGainNode.gain.setValueAtTime(fileGainNode.gain.value, now);
+                  fileGainNode.gain.linearRampToValueAtTime(0.0001, now + 0.75);
+                  fileGainNode = null;
+                } catch {}
+              }
             }
 
             if (elapsed >= slideMs) break;
