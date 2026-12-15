@@ -7,6 +7,7 @@
   <title>Frescura Natural — YouTube Shorts Studio</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <script src="/audio_library.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
@@ -711,6 +712,25 @@
             <option value="static">Fijo (sin zoom)</option>
           </select>
         </label>
+      </div>
+      <div style="background:#F7F7F7; border:1px solid var(--border); border-radius:10px; padding:12px;">
+        <div class="field-row" style="margin-bottom:6px;">
+          <strong style="font-size:0.84rem;">Música de fondo (100% libre de copyright)</strong>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnPreviewAudio">▶ Escuchar</button>
+        </div>
+        <div class="controls-row" style="margin-bottom:0;">
+          <label class="field" style="grid-column: span 2;">
+            Pista
+            <select id="carouselAudioTrack"></select>
+          </label>
+          <label class="field">
+            Volumen (<span id="audioVolLabel">70%</span>)
+            <input type="range" id="carouselAudioVol" min="15" max="100" value="70" style="padding:0; border:none;" />
+          </label>
+        </div>
+        <div id="customAudioWrap" class="hidden" style="margin-top:8px;">
+          <input type="file" id="carouselCustomAudio" accept="audio/*,.mp3,.m4a,.wav,.ogg" />
+        </div>
       </div>
       <div id="carouselStatus" style="font-size:0.84rem; color:var(--yt-red-text); font-weight:600;" class="hidden"></div>
     </div>
@@ -1760,16 +1780,111 @@
 
     // ============ CREADOR DE SHORT DESDE CARRUSEL DE FOTOS ============
     let carouselPhotos = []; // { file, url }
+    let previewAudioCtx = null;
+    let previewHandle = null;
+    let previewAudioEl = null;
+
+    function populateAudioTracks() {
+      const sel = document.getElementById("carouselAudioTrack");
+      if (!sel || sel.options.length > 0) return;
+      const tracks = window.FrescuraAudioLibrary?.TRACKS || [];
+      tracks.forEach((t) => {
+        const opt = document.createElement("option");
+        opt.value = t.id;
+        opt.textContent = t.name;
+        sel.appendChild(opt);
+      });
+      const customOpt = document.createElement("option");
+      customOpt.value = "custom";
+      customOpt.textContent = "+ Subir mi propio audio (.mp3 / .m4a)";
+      sel.appendChild(customOpt);
+
+      const noneOpt = document.createElement("option");
+      noneOpt.value = "none";
+      noneOpt.textContent = "Sin audio (silencio)";
+      sel.appendChild(noneOpt);
+    }
+
+    function stopAudioPreview() {
+      if (previewHandle) {
+        try { previewHandle.stop(); } catch {}
+        previewHandle = null;
+      }
+      if (previewAudioCtx) {
+        try { previewAudioCtx.close(); } catch {}
+        previewAudioCtx = null;
+      }
+      if (previewAudioEl) {
+        try {
+          previewAudioEl.pause();
+          URL.revokeObjectURL(previewAudioEl.src);
+        } catch {}
+        previewAudioEl = null;
+      }
+      const btn = document.getElementById("btnPreviewAudio");
+      if (btn) btn.textContent = "▶ Escuchar";
+    }
+
+    document.getElementById("carouselAudioTrack").addEventListener("change", () => {
+      stopAudioPreview();
+      const val = document.getElementById("carouselAudioTrack").value;
+      document.getElementById("customAudioWrap").classList.toggle("hidden", val !== "custom");
+    });
+
+    document.getElementById("carouselAudioVol").addEventListener("input", (ev) => {
+      document.getElementById("audioVolLabel").textContent = `${ev.target.value}%`;
+    });
+
+    document.getElementById("btnPreviewAudio").addEventListener("click", async () => {
+      const btn = document.getElementById("btnPreviewAudio");
+      if (previewHandle || previewAudioEl) {
+        stopAudioPreview();
+        return;
+      }
+      const trackId = document.getElementById("carouselAudioTrack").value;
+      const vol = (Number(document.getElementById("carouselAudioVol").value) || 70) / 100;
+      if (trackId === "none") {
+        showToast("Seleccionaste 'Sin audio'");
+        return;
+      }
+      if (trackId === "custom") {
+        const f = document.getElementById("carouselCustomAudio").files[0];
+        if (!f) {
+          alert("Primero selecciona un archivo de audio (.mp3/.m4a).");
+          return;
+        }
+        previewAudioEl = new Audio(URL.createObjectURL(f));
+        previewAudioEl.volume = vol;
+        previewAudioEl.loop = true;
+        await previewAudioEl.play();
+        btn.textContent = "■ Detener";
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      previewAudioCtx = new AudioCtx();
+      if (previewAudioCtx.state === "suspended") await previewAudioCtx.resume();
+      previewHandle = window.FrescuraAudioLibrary.startTrackEngine(
+        previewAudioCtx,
+        previewAudioCtx.destination,
+        trackId,
+        vol
+      );
+      btn.textContent = "■ Detener";
+    });
 
     document.getElementById("btnOpenCarousel").addEventListener("click", () => {
+      populateAudioTracks();
       document.getElementById("carouselStatus").classList.add("hidden");
       renderCarouselSlides();
       document.getElementById("carouselModal").showModal();
     });
 
     document.getElementById("btnCancelCarousel").addEventListener("click", () => {
+      stopAudioPreview();
       document.getElementById("carouselModal").close();
     });
+
+    document.getElementById("carouselModal").addEventListener("close", stopAudioPreview);
 
     document.getElementById("btnPickCarouselPhotos").addEventListener("click", () => {
       document.getElementById("carouselFileInput").click();
@@ -1828,21 +1943,29 @@
       });
     }
 
-    function pickBestVideoMime() {
-      const candidates = [
-        "video/mp4;codecs=avc1.42E01E",
-        "video/mp4",
-        "video/webm;codecs=vp9",
-        "video/webm;codecs=vp8",
-        "video/webm",
-      ];
+    function pickBestVideoMime(withAudio) {
+      const candidates = withAudio
+        ? [
+            "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+            "video/mp4",
+            "video/webm;codecs=vp9,opus",
+            "video/webm;codecs=vp8,opus",
+            "video/webm",
+          ]
+        : [
+            "video/mp4;codecs=avc1.42E01E",
+            "video/mp4",
+            "video/webm;codecs=vp9",
+            "video/webm;codecs=vp8",
+            "video/webm",
+          ];
       for (const m of candidates) {
         if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
       }
       return "";
     }
 
-    async function renderPhotosToShortFile(photos, secPerSlide, useZoom, baseName, onStatus) {
+    async function renderPhotosToShortFile(photos, secPerSlide, useZoom, baseName, audioOpts, onStatus) {
       if (!window.MediaRecorder) {
         throw new Error("Tu navegador no soporta MediaRecorder para generar videos.");
       }
@@ -1860,11 +1983,48 @@
         images.push(await loadImageFromUrl(photos[i].url));
       }
 
-      const mimeType = pickBestVideoMime();
-      const stream = canvas.captureStream(FPS);
+      const canvasStream = canvas.captureStream(FPS);
+      const tracks = [...canvasStream.getVideoTracks()];
+
+      let audioCtx = null;
+      let synthHandle = null;
+      let customSrc = null;
+      const wantsAudio = audioOpts && audioOpts.trackId && audioOpts.trackId !== "none";
+
+      if (wantsAudio) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+        const dest = audioCtx.createMediaStreamDestination();
+
+        if (audioOpts.trackId === "custom" && audioOpts.customFile) {
+          onStatus("Decodificando archivo de audio...");
+          const arrBuf = await audioOpts.customFile.arrayBuffer();
+          const audioBuf = await audioCtx.decodeAudioData(arrBuf);
+          customSrc = audioCtx.createBufferSource();
+          customSrc.buffer = audioBuf;
+          customSrc.loop = true;
+          const gainNode = audioCtx.createGain();
+          gainNode.gain.setValueAtTime(audioOpts.volume, audioCtx.currentTime);
+          customSrc.connect(gainNode);
+          gainNode.connect(dest);
+          customSrc.start(audioCtx.currentTime);
+        } else {
+          synthHandle = window.FrescuraAudioLibrary.startTrackEngine(
+            audioCtx,
+            dest,
+            audioOpts.trackId,
+            audioOpts.volume
+          );
+        }
+        tracks.push(...dest.stream.getAudioTracks());
+      }
+
+      const combinedStream = new MediaStream(tracks);
+      const mimeType = pickBestVideoMime(wantsAudio);
       const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3_500_000 })
-        : new MediaRecorder(stream);
+        ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 3_500_000 })
+        : new MediaRecorder(combinedStream);
 
       const chunks = [];
       recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
@@ -1876,7 +2036,6 @@
       const drawSlide = (img, progress01, alpha = 1) => {
         ctx.save();
         ctx.globalAlpha = alpha;
-        // Fondo difuminado (cover) para evitar franjas negras
         const coverScale = Math.max(W / img.width, H / img.height) * 1.12;
         const bw = img.width * coverScale;
         const bh = img.height * coverScale;
@@ -1884,7 +2043,6 @@
         ctx.drawImage(img, (W - bw) / 2, (H - bh) / 2, bw, bh);
         ctx.filter = "none";
 
-        // Imagen principal centrada (contain) con zoom suave opcional
         const zoom = useZoom ? 1 + 0.05 * progress01 : 1;
         const fitScale = Math.min(W / img.width, H / img.height) * zoom;
         const fw = img.width * fitScale;
@@ -1898,32 +2056,41 @@
       const frameMs = 1000 / FPS;
       const fadeMs = 350;
 
-      for (let idx = 0; idx < images.length; idx++) {
-        onStatus(`Generando video: lámina ${idx + 1} de ${images.length}...`);
-        const img = images[idx];
-        const prevImg = idx > 0 ? images[idx - 1] : null;
-        const start = performance.now();
+      try {
+        for (let idx = 0; idx < images.length; idx++) {
+          onStatus(`Generando video con audio: lámina ${idx + 1} de ${images.length}...`);
+          const img = images[idx];
+          const prevImg = idx > 0 ? images[idx - 1] : null;
+          const start = performance.now();
 
-        while (true) {
-          const elapsed = performance.now() - start;
-          const p = Math.min(1, elapsed / slideMs);
-          ctx.fillStyle = "#0F0F0F";
-          ctx.fillRect(0, 0, W, H);
+          while (true) {
+            const elapsed = performance.now() - start;
+            const p = Math.min(1, elapsed / slideMs);
+            ctx.fillStyle = "#0F0F0F";
+            ctx.fillRect(0, 0, W, H);
 
-          if (prevImg && elapsed < fadeMs) {
-            drawSlide(prevImg, 1, 1);
-            drawSlide(img, p, elapsed / fadeMs);
-          } else {
-            drawSlide(img, p, 1);
+            if (prevImg && elapsed < fadeMs) {
+              drawSlide(prevImg, 1, 1);
+              drawSlide(img, p, elapsed / fadeMs);
+            } else {
+              drawSlide(img, p, 1);
+            }
+
+            if (idx === images.length - 1 && synthHandle && slideMs - elapsed <= 800) {
+              synthHandle.fadeOut(0.75);
+            }
+
+            if (elapsed >= slideMs) break;
+            await new Promise((r) => setTimeout(r, frameMs));
           }
-
-          if (elapsed >= slideMs) break;
-          await new Promise((r) => setTimeout(r, frameMs));
         }
+      } finally {
+        recorder.stop();
+        await stopped;
+        if (synthHandle) synthHandle.stop();
+        if (customSrc) { try { customSrc.stop(); } catch {} }
+        if (audioCtx) { try { await audioCtx.close(); } catch {} }
       }
-
-      recorder.stop();
-      await stopped;
 
       const finalMime = recorder.mimeType || mimeType || "video/webm";
       const ext = finalMime.includes("mp4") ? "mp4" : "webm";
@@ -1937,6 +2104,14 @@
         alert("Selecciona al menos 2 fotos para crear el carrusel.");
         return;
       }
+      stopAudioPreview();
+      const trackId = document.getElementById("carouselAudioTrack").value;
+      const customFile = document.getElementById("carouselCustomAudio").files[0] || null;
+      if (trackId === "custom" && !customFile) {
+        alert("Selecciona un archivo de audio (.mp3/.m4a) o elige una de las 10 pistas integradas.");
+        return;
+      }
+
       const btn = document.getElementById("btnBuildCarousel");
       const statusEl = document.getElementById("carouselStatus");
       btn.disabled = true;
@@ -1946,12 +2121,14 @@
         const sec = Number(document.getElementById("carouselSecPerSlide").value) || 3.5;
         const useZoom = document.getElementById("carouselEffect").value === "zoom";
         const baseName = document.getElementById("carouselName").value.trim();
+        const volume = (Number(document.getElementById("carouselAudioVol").value) || 70) / 100;
 
         const videoFile = await renderPhotosToShortFile(
           carouselPhotos,
           sec,
           useZoom,
           baseName,
+          { trackId, volume, customFile },
           (msg) => { statusEl.textContent = msg; }
         );
 

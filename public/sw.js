@@ -1,5 +1,5 @@
-const CACHE_NAME = "frescura-cloud-pwa-v9";
-const ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "frescura-cloud-pwa-v10";
+const ASSETS = ["/", "/index.html", "/audio_library.js", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
