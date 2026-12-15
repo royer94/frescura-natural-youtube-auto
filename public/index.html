@@ -397,6 +397,31 @@
     }
     .slide-row img { width: 42px; height: 54px; object-fit: cover; border-radius: 6px; background: #222; }
     .slide-name { flex: 1; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .comment-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      background: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .comment-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .comment-author { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.88rem; }
+    .comment-author img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+    .comment-body { font-size: 0.9rem; color: var(--text); white-space: pre-wrap; }
+    .comment-replies {
+      border-left: 3px solid var(--border);
+      padding-left: 10px;
+      margin-top: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .reply-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+    .reply-row input { flex: 1; min-width: 200px; }
 
     dialog {
       border: none;
@@ -439,6 +464,7 @@
     </div>
     <div class="header-actions">
       <span class="pill" id="pillGemini"><span class="dot"></span> Gemini</span>
+      <button class="btn btn-secondary btn-sm" id="btnOpenCatalog">Catálogo</button>
       <button class="btn btn-header btn-sm" id="btnConnectYt">Conectar YouTube</button>
       <button class="btn btn-secondary btn-sm hidden" id="btnLogoutYt">Salir</button>
       <button class="btn btn-primary btn-sm hidden" id="btnInstallPwa">Instalar App</button>
@@ -575,11 +601,13 @@
           <div class="filter-bar">
             <div class="btn-row">
               <button class="btn btn-dark btn-sm" id="btnFilterAll">Todos los videos</button>
-              <button class="btn btn-secondary btn-sm" id="btnFilterNoSeo">Solo sin SEO (sin descripción / tags)</button>
+              <button class="btn btn-secondary btn-sm" id="btnFilterNoSeo">Solo sin SEO</button>
+              <button class="btn btn-secondary btn-sm" id="btnViewComments">Comentarios recibidos</button>
             </div>
             <button class="btn btn-secondary btn-sm" id="btnReloadChannel">Actualizar canal</button>
           </div>
           <div id="channelVideoList" class="video-list"></div>
+          <div id="channelCommentList" class="video-list hidden"></div>
         </div>
       </div>
     </section>
@@ -740,12 +768,32 @@
     </div>
   </dialog>
 
+  <dialog id="catalogModal">
+    <h2 style="margin:0; color:var(--text);">Catálogo extra y promociones vigentes</h2>
+    <p style="margin:4px 0 0; font-size:0.84rem; color:var(--muted);">
+      Gemini ya conoce todo el catálogo base de Frescura Natural. Agrega aquí productos nuevos, kits temporales o promociones actuales para que los reconozca automáticamente al redactar el SEO.
+    </p>
+    <div class="modal-grid">
+      <label class="field">
+        Productos nuevos / promociones (uno por línea)
+        <textarea id="inputExtraCatalog" style="min-height:130px;" placeholder="Ej.&#10;- Kit Día de la Madre (Crema HydraSeal + Jabón Rosa Mosqueta)&#10;- Promoción 15% OFF en Champú Sólido durante enero"></textarea>
+      </label>
+    </div>
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button class="btn btn-secondary" id="btnCancelCatalog">Cancelar</button>
+      <button class="btn btn-primary" id="btnSaveCatalog">Guardar catálogo</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast"></div>
 
   <script>
     const CHUNK_SIZE = 3 * 1024 * 1024;
     const HISTORY_KEY = "frescura_cloud_history_v1";
     const PIN_KEY = "frescura_cloud_pin_v1";
+    const CATALOG_KEY = "frescura_custom_catalog_v1";
+    const QUICK_REPLY_TEMPLATE =
+      "¡Hola! Gracias por escribirnos 🌿 Puedes ver todos los precios y hacer tu pedido en https://www.frescuranaturalcosmeticos.com/tienda/ o escríbenos directo al WhatsApp +57 302 704 8349. Envíos a toda Colombia (gratis desde $150.000 COP).";
 
     let appConfig = {};
     let ytAccessToken = null;
@@ -754,8 +802,13 @@
     let editingId = null;
     let deferredPrompt = null;
     let channelVideos = [];
-    let studioFilterNoSeo = false;
+    let currentChannelId = null;
+    let studioViewMode = "all"; // "all" | "noseo" | "comments"
     let editingYtVideo = null;
+
+    function getExtraCatalog() {
+      return (localStorage.getItem(CATALOG_KEY) || "").trim();
+    }
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -1148,6 +1201,7 @@
           file_name: fileInfo.name,
           file_uri: fileInfo.uri,
           mime_type: fileInfo.mimeType || mimeType,
+          extra_catalog: getExtraCatalog(),
         }),
       });
       if (!anRes.ok) {
@@ -1422,23 +1476,43 @@
       await restorePersistentYouTubeSession();
     });
 
+    // ============ CATÁLOGO EXTRA ============
+    document.getElementById("btnOpenCatalog").addEventListener("click", () => {
+      document.getElementById("inputExtraCatalog").value = getExtraCatalog();
+      document.getElementById("catalogModal").showModal();
+    });
+    document.getElementById("btnCancelCatalog").addEventListener("click", () => {
+      document.getElementById("catalogModal").close();
+    });
+    document.getElementById("btnSaveCatalog").addEventListener("click", () => {
+      localStorage.setItem(CATALOG_KEY, document.getElementById("inputExtraCatalog").value.trim());
+      document.getElementById("catalogModal").close();
+      showToast("Catálogo extra guardado para Gemini");
+    });
+
     // ============ MI CANAL (YOUTUBE STUDIO INTEGRADO) ============
     document.getElementById("btnStudioConnect").addEventListener("click", () => {
       document.getElementById("btnConnectYt").click();
     });
-    document.getElementById("btnReloadChannel").addEventListener("click", () => loadChannelStudio());
-    document.getElementById("btnFilterAll").addEventListener("click", () => {
-      studioFilterNoSeo = false;
-      document.getElementById("btnFilterAll").className = "btn btn-dark btn-sm";
-      document.getElementById("btnFilterNoSeo").className = "btn btn-secondary btn-sm";
-      renderChannelVideos();
+    document.getElementById("btnReloadChannel").addEventListener("click", () => {
+      if (studioViewMode === "comments") loadChannelComments();
+      else loadChannelStudio();
     });
-    document.getElementById("btnFilterNoSeo").addEventListener("click", () => {
-      studioFilterNoSeo = true;
-      document.getElementById("btnFilterAll").className = "btn btn-secondary btn-sm";
-      document.getElementById("btnFilterNoSeo").className = "btn btn-dark btn-sm";
-      renderChannelVideos();
-    });
+
+    function setStudioMode(mode) {
+      studioViewMode = mode;
+      document.getElementById("btnFilterAll").className = mode === "all" ? "btn btn-dark btn-sm" : "btn btn-secondary btn-sm";
+      document.getElementById("btnFilterNoSeo").className = mode === "noseo" ? "btn btn-dark btn-sm" : "btn btn-secondary btn-sm";
+      document.getElementById("btnViewComments").className = mode === "comments" ? "btn btn-dark btn-sm" : "btn btn-secondary btn-sm";
+      document.getElementById("channelVideoList").classList.toggle("hidden", mode === "comments");
+      document.getElementById("channelCommentList").classList.toggle("hidden", mode !== "comments");
+      if (mode === "comments") loadChannelComments();
+      else renderChannelVideos();
+    }
+
+    document.getElementById("btnFilterAll").addEventListener("click", () => setStudioMode("all"));
+    document.getElementById("btnFilterNoSeo").addEventListener("click", () => setStudioMode("noseo"));
+    document.getElementById("btnViewComments").addEventListener("click", () => setStudioMode("comments"));
 
     function syncStudioTab() {
       const connected = Boolean(ytAccessToken);
@@ -1469,6 +1543,7 @@
         const chData = await chRes.json();
         const ch = (chData.items || [])[0];
         if (!ch) throw new Error("No se encontró un canal de YouTube en esta cuenta.");
+        currentChannelId = ch.id;
 
         const avatar = ch.snippet?.thumbnails?.default?.url || "/icon.svg";
         const subs = Number(ch.statistics?.subscriberCount || 0).toLocaleString("es-CO");
@@ -1533,11 +1608,11 @@
     function renderChannelVideos() {
       const listEl = document.getElementById("channelVideoList");
       listEl.innerHTML = "";
-      const filtered = studioFilterNoSeo ? channelVideos.filter(isMissingSeo) : channelVideos;
+      const filtered = studioViewMode === "noseo" ? channelVideos.filter(isMissingSeo) : channelVideos;
 
       if (!filtered.length) {
         listEl.innerHTML = `<p style="color:var(--muted); margin:4px 0;">${
-          studioFilterNoSeo
+          studioViewMode === "noseo"
             ? "¡Genial! Todos tus videos recientes ya tienen descripción y tags."
             : "No se encontraron videos en tu canal."
         }</p>`;
@@ -1590,6 +1665,7 @@
                 current_tags: sn.tags || [],
                 privacy_status: st.privacyStatus || "private",
                 thumbnail_url: thumb,
+                extra_catalog: getExtraCatalog(),
               }),
             });
             if (!res.ok) {
@@ -1613,6 +1689,112 @@
 
         listEl.appendChild(div);
       });
+    }
+
+    async function loadChannelComments() {
+      if (!ytAccessToken) return;
+      const box = document.getElementById("channelCommentList");
+      box.innerHTML = `<p style="color:var(--muted);">Cargando comentarios recientes de tu canal...</p>`;
+      try {
+        if (!currentChannelId) {
+          await loadChannelStudio();
+        }
+        if (!currentChannelId) throw new Error("No se pudo identificar tu canal.");
+
+        const res = await fetch(
+          `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet,replies&allThreadsRelatedToChannelId=${encodeURIComponent(currentChannelId)}&maxResults=25&order=time`,
+          { headers: { Authorization: `Bearer ${ytAccessToken}` } }
+        );
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(`HTTP ${res.status}: ${txt.slice(0, 220)}`);
+        }
+        const data = await res.json();
+        const threads = data.items || [];
+        box.innerHTML = "";
+
+        if (!threads.length) {
+          box.innerHTML = `<p style="color:var(--muted); margin:4px 0;">Aún no tienes comentarios recibidos en tus videos.</p>`;
+          return;
+        }
+
+        threads.forEach((th) => {
+          const top = th.snippet?.topLevelComment?.snippet || {};
+          const vidId = th.snippet?.videoId || "";
+          const replies = th.replies?.comments || [];
+          const when = top.publishedAt ? formatBogotaFromIso(top.publishedAt) : "";
+
+          const card = document.createElement("div");
+          card.className = "comment-card";
+          const repliesHtml = replies.length
+            ? `<div class="comment-replies">${replies
+                .map((r) => `<div><strong>${r.snippet?.authorDisplayName || "Canal"}:</strong> ${r.snippet?.textOriginal || r.snippet?.textDisplay || ""}</div>`)
+                .join("")}</div>`
+            : "";
+
+          card.innerHTML = `
+            <div class="comment-head">
+              <div class="comment-author">
+                ${top.authorProfileImageUrl ? `<img src="${top.authorProfileImageUrl}" alt="" />` : ""}
+                <span>${top.authorDisplayName || "Usuario"}</span>
+                <span style="font-weight:400; color:var(--muted); font-size:0.78rem;">· ${when}</span>
+              </div>
+              ${vidId ? `<a class="btn btn-secondary btn-sm" href="https://studio.youtube.com/video/${vidId}/comments" target="_blank">Ver video</a>` : ""}
+            </div>
+            <div class="comment-body"></div>
+            ${repliesHtml}
+            <div class="reply-row">
+              <input type="text" class="reply-input" placeholder="Escribe una respuesta..." />
+              <button type="button" class="btn btn-secondary btn-sm btn-tpl">Plantilla Tienda/WA</button>
+              <button type="button" class="btn btn-primary btn-sm btn-send-reply">Responder</button>
+            </div>
+          `;
+          card.querySelector(".comment-body").textContent = top.textOriginal || top.textDisplay || "";
+
+          const input = card.querySelector(".reply-input");
+          card.querySelector(".btn-tpl").addEventListener("click", () => {
+            input.value = QUICK_REPLY_TEMPLATE;
+            input.focus();
+          });
+
+          const sendBtn = card.querySelector(".btn-send-reply");
+          sendBtn.addEventListener("click", async () => {
+            const replyText = input.value.trim();
+            if (!replyText) return;
+            sendBtn.disabled = true;
+            sendBtn.textContent = "Enviando...";
+            try {
+              const r = await fetch("https://www.googleapis.com/youtube/v3/comments?part=snippet", {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${ytAccessToken}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  snippet: {
+                    parentId: th.id,
+                    textOriginal: replyText,
+                  },
+                }),
+              });
+              if (!r.ok) {
+                const errTxt = await r.text();
+                throw new Error(`HTTP ${r.status}: ${errTxt.slice(0, 220)}`);
+              }
+              showToast("Respuesta publicada en YouTube");
+              await loadChannelComments();
+            } catch (err) {
+              alert(`Error respondiendo comentario: ${err.message}`);
+              sendBtn.disabled = false;
+              sendBtn.textContent = "Responder";
+            }
+          });
+
+          box.appendChild(card);
+        });
+      } catch (err) {
+        box.innerHTML = `<p style="color:var(--err-fg);">Error cargando comentarios: ${err.message}</p>`;
+      }
     }
 
     function updateYtTitleCount() {

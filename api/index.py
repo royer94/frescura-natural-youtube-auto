@@ -51,6 +51,7 @@ class GeminiAnalyzeRequest(BaseModel):
     file_name: str
     file_uri: str
     mime_type: str = "video/mp4"
+    extra_catalog: str = ""
 
 
 class GeminiOptimizeExistingRequest(BaseModel):
@@ -60,6 +61,7 @@ class GeminiOptimizeExistingRequest(BaseModel):
     current_tags: list[str] = []
     privacy_status: str = "private"
     thumbnail_url: str = ""
+    extra_catalog: str = ""
 
 
 def _check_pin(x_app_pin: str | None) -> None:
@@ -427,6 +429,12 @@ async def gemini_analyze_file(
 
     clean_name = payload.file_name.lstrip("/")
     gen_url = f"{GEMINI_BASE}/v1beta/models/{model}:generateContent?key={api_key}"
+    prompt_text = build_analysis_prompt()
+    if payload.extra_catalog.strip():
+        prompt_text += (
+            "\n\nPRODUCTOS NUEVOS O PROMOCIONES VIGENTES AGREGADAS POR LA MARCA:\n"
+            + payload.extra_catalog.strip()
+        )
     request_body = {
         "contents": [
             {
@@ -437,7 +445,7 @@ async def gemini_analyze_file(
                             "file_uri": payload.file_uri,
                         }
                     },
-                    {"text": build_analysis_prompt()},
+                    {"text": prompt_text},
                 ]
             }
         ],
@@ -495,6 +503,11 @@ async def gemini_optimize_existing_video(
         f"- Tags actuales: {', '.join(payload.current_tags) if payload.current_tags else '(vacíos)'}\n"
         "Genera una ficha SEO mejorada y completa para YouTube Shorts en Colombia."
     )
+    if payload.extra_catalog.strip():
+        extra_context += (
+            "\n\nPRODUCTOS NUEVOS O PROMOCIONES VIGENTES AGREGADAS POR LA MARCA:\n"
+            + payload.extra_catalog.strip()
+        )
     prompt_text = build_analysis_prompt() + extra_context
     gen_url = f"{GEMINI_BASE}/v1beta/models/{model}:generateContent?key={api_key}"
     gen_config = {
